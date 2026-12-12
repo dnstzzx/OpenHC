@@ -105,8 +105,8 @@ android {
         // rk3399 实测：通话中按三次音量加，STREAM_MUSIC 1→3，STREAM_VOICE_CALL 一直是 1，通话声音大小动不了。
         // 现在通话声音在响时（手机报来电/通话中，或通话那一路的音轨在响），前台窗口把音量键接住，
         // 改成调 STREAM_VOICE_CALL；其余情况照旧交还系统调媒体音量。417 的包没正式发布（已撤回），内容也变了，故递增到 418。
-        versionCode = 419
-        versionName = "0.3.8-android6-dnstzzx"
+        versionCode = 420
+        versionName = "0.3.8-android6-dnstzzx-aac"
     }
 
     sourceSets {

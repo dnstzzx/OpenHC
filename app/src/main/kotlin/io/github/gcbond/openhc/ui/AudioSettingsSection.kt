@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.gcbond.openhc.R
+import io.github.gcbond.openhc.core.dmsdp.audio.AudioCodec
 import io.github.gcbond.openhc.platform.log.Log
 import io.github.gcbond.openhc.platform.media.AudioPreview
 import io.github.gcbond.openhc.platform.media.AudioStreamChoice
@@ -45,7 +46,8 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * 设置页「声音（实验）」一组：总开关、声音延后、导航声道和音乐声道（带试听）、已自动改用 AAC 的手机（可以恢复）。
+ * 设置页「声音（实验）」一组：总开关、音频编码（PCM/AAC）、声音延后、导航声道和音乐声道（带试听）、
+ * 已自动改用 AAC 的手机（可以恢复）。
  * 改动在下次连接时生效。
  */
 @Composable
@@ -53,6 +55,7 @@ internal fun AudioSettingsSection() {
     val context = LocalContext.current
     val prefs = remember(context) { AudioPreferences(context) }
     var enabled by remember { mutableStateOf(prefs.enabled) }
+    var codec by remember { mutableStateOf(prefs.codec) }
     var delay by remember { mutableIntStateOf(prefs.delayMillis) }
     var navigationStream by remember { mutableIntStateOf(prefs.navigationStream) }
     var mediaStream by remember { mutableIntStateOf(prefs.mediaStream) }
@@ -67,6 +70,20 @@ internal fun AudioSettingsSection() {
         ) {
             enabled = it
             prefs.enabled = it
+        }
+        val codecs = listOf(
+            stringResource(R.string.settings_audio_codec_pcm_short),
+            stringResource(R.string.settings_audio_codec_aac_short),
+        )
+        ChoiceRow(
+            title = stringResource(R.string.settings_audio_codec),
+            summary = stringResource(R.string.settings_audio_codec_summary),
+            options = codecs,
+            selected = if (codec == AudioCodec.AAC) 1 else 0,
+            description = stringResource(R.string.settings_audio_codec_hint),
+        ) { index ->
+            codec = if (index == 1) AudioCodec.AAC else AudioCodec.PCM
+            prefs.codec = codec
         }
         val delays = AudioPreferences.DELAY_CHOICES
         ChoiceRow(

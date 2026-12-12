@@ -21,6 +21,11 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - name: 缓存 debug 签名（后续构建可覆盖安装）
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: openhc-debug-keystore-v1
       - name: 取连接参数（openhc-identity.json）
         run: |
           curl -fL --retry 3 --retry-delay 2 -o /tmp/openhc-original.apk \
