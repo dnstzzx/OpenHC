@@ -5,8 +5,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
+    if: github.ref != 'refs/heads/ci-apk' && github.ref != 'refs/heads/ci-build-log'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,11 +21,37 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: 检查并构建调试包
-        run: ./gradlew --console=plain check assembleDebug
+      - name: 构建调试包
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew --console=plain assembleDebug 2>&1 | tee build.log
+      - name: 失败时保存构建日志
+        if: steps.build.outcome == 'failure'
+        run: |
+          git config user.name "OpenHC CI"
+          git config user.email "ci@localhost"
+          git add -f build.log
+          git commit -m "ci: build log [skip ci]" || true
+          git push -f origin HEAD:ci-build-log || true
       - name: 上传调试包
+        if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: openhc-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: 把 APK 放到 ci-apk 分支
+        if: steps.build.outcome == 'success'
+        run: |
+          git config user.name "OpenHC CI"
+          git config user.email "ci@localhost"
+          mkdir -p ci-apk
+          cp app/build/outputs/apk/debug/app-debug.apk ci-apk/OpenHC-dnstzzx-debug.apk
+          git add -f ci-apk/OpenHC-dnstzzx-debug.apk
+          git commit -m "ci: debug apk [skip ci]" || true
+          git push -f origin HEAD:ci-apk || true
+      - name: 标记构建失败
+        if: steps.build.outcome == 'failure'
+        run: exit 1

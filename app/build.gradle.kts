@@ -41,7 +41,9 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "io.github.gcbond.openhc"
+        // 这是 dnstzzx 的独立分支包：换 applicationId，避免和原版/其它分支互相覆盖。
+        // namespace 仍是 io.github.gcbond.openhc（源码包名不改，R/BuildConfig 也跟着它）。
+        applicationId = "io.github.dnstzzx.openhc"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         // versionCode = 主版本 × 10000 + 次版本 × 100 + 补丁号。
@@ -103,8 +105,8 @@ android {
         // rk3399 实测：通话中按三次音量加，STREAM_MUSIC 1→3，STREAM_VOICE_CALL 一直是 1，通话声音大小动不了。
         // 现在通话声音在响时（手机报来电/通话中，或通话那一路的音轨在响），前台窗口把音量键接住，
         // 改成调 STREAM_VOICE_CALL；其余情况照旧交还系统调媒体音量。417 的包没正式发布（已撤回），内容也变了，故递增到 418。
-        versionCode = 418
-        versionName = "0.3.8-android6"
+        versionCode = 419
+        versionName = "0.3.8-android6-dnstzzx"
     }
 
     sourceSets {
