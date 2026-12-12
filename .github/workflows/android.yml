@@ -21,9 +21,18 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - name: 取连接参数（openhc-identity.json）
+        run: |
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/openhc-original.apk \
+            https://github.com/LinkeZhang/OpenHC/releases/download/v-0.3.8-android6-v418/OpenHC-0.3.8-android6-418.apk
+          mkdir -p "$GITHUB_WORKSPACE/identity"
+          unzip -p /tmp/openhc-original.apk assets/openhc-identity.json > "$GITHUB_WORKSPACE/identity/openhc-identity.json"
+          test -s "$GITHUB_WORKSPACE/identity/openhc-identity.json"
       - name: 构建调试包
         id: build
         continue-on-error: true
+        env:
+          OPENHC_IDENTITY_DIR: ${{ github.workspace }}/identity
         run: |
           set -o pipefail
           ./gradlew --console=plain assembleDebug 2>&1 | tee build.log
