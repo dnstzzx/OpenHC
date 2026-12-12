@@ -20,7 +20,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
-import java.io.StringWriter
 import java.io.Writer
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -70,7 +69,7 @@ internal object DiagnosticsExport {
     fun reportText(context: Context, now: Date = Date()): String {
         val app = context.applicationContext ?: context
         LogRecorder.flush()
-        val out = StringWriter()
+        val out = CappedStringWriter(MAX_TEXT_REPORT_CHARS)
         writeReport(app, out, now)
         return out.toString()
     }
@@ -118,10 +117,66 @@ internal object DiagnosticsExport {
             writer.write(DiagnosticsReport.section("上次崩溃的记录"))
             copy(it, writer)
         }
-        val logs = LogRecorder.logFiles()
-        writer.write(DiagnosticsReport.section(if (logs.isEmpty()) "运行日志（没有记录：可能这台车机不让本应用读日志）" else "运行日志（旧的在前）"))
-        for (file in logs) copy(file, writer)
+        val recentDir = LogRecorder.recentSessionDir()
+        val currentDir = LogRecorder.currentSessionDir()
+        if (recentDir != null && recentDir != currentDir) {
+            LogRecorder.recentMetaFile()?.let {
+                writer.write(DiagnosticsReport.section("最近结束的会话信息"))
+                copy(it, writer)
+            }
+            val recentApp = LogRecorder.recentAppLogFiles()
+            writer.write(DiagnosticsReport.section(if (recentApp.isEmpty()) "最近结束的会话应用日志（没有记录）" else "最近结束的会话应用日志"))
+            for (file in recentApp) copy(file, writer)
+            val recentSystem = LogRecorder.recentSystemLogFiles()
+            writer.write(DiagnosticsReport.section(if (recentSystem.isEmpty()) "最近结束的会话系统日志（没有记录）" else "最近结束的会话系统日志"))
+            for (file in recentSystem) copy(file, writer)
+        }
+        LogRecorder.metaFile()?.let {
+            writer.write(DiagnosticsReport.section("当前会话信息"))
+            copy(it, writer)
+        }
+        val appLogs = LogRecorder.appLogFiles()
+        writer.write(DiagnosticsReport.section(if (appLogs.isEmpty()) "应用日志（当前会话，没有记录）" else "应用日志（当前会话）"))
+        for (file in appLogs) copy(file, writer)
+        val systemLogs = LogRecorder.systemLogFiles()
+        writer.write(DiagnosticsReport.section(if (systemLogs.isEmpty()) "系统日志（当前会话，没有记录：可能这台车机不让本应用读日志）" else "系统日志（当前会话）"))
+        for (file in systemLogs) copy(file, writer)
         writer.flush()
+    }
+
+    /**
+     * 分享/另存用的内存报告上限。100 MB 的会话日志整份拼成 String 会撑爆老车机，
+     * 超过这个长度就截断并提示用「导出」保存完整文件（[export] 是流式写盘，不受此限）。
+     */
+    private const val MAX_TEXT_REPORT_CHARS = 8_000_000
+
+    private class CappedStringWriter(private val maxChars: Int) : Writer() {
+        private val text = StringBuilder()
+        private var truncated = false
+
+        override fun write(cbuf: CharArray, off: Int, len: Int) {
+            if (len <= 0) return
+            val room = maxChars - text.length
+            if (room <= 0) {
+                appendTruncated()
+                return
+            }
+            val take = minOf(len, room)
+            text.append(cbuf, off, take)
+            if (take < len) appendTruncated()
+        }
+
+        private fun appendTruncated() {
+            if (truncated) return
+            truncated = true
+            text.append("\n……（报告过长，已截断；完整日志请用「导出」保存成文件）\n")
+        }
+
+        override fun flush() = Unit
+
+        override fun close() = Unit
+
+        override fun toString(): String = text.toString()
     }
 
     /** 逐行抄进导出文件，抄的时候遮掉完整地址（[DiagnosticsReport.redact]）。 */

@@ -36,6 +36,7 @@ import io.github.gcbond.openhc.core.session.WirelessEndReason
 import io.github.gcbond.openhc.core.session.WirelessEvent
 import io.github.gcbond.openhc.core.session.WirelessReceiverConfig
 import io.github.gcbond.openhc.core.session.WirelessReceiverSession
+import io.github.gcbond.openhc.diagnostics.LogRecorder
 import io.github.gcbond.openhc.core.session.WirelessRunnerBridge
 import io.github.gcbond.openhc.input.MediaKeys
 import io.github.gcbond.openhc.platform.bluetooth.BleBeacon
@@ -589,6 +590,24 @@ class WirelessController(
         // 点「开始」顺带拨的也记进拨号规则：自动拨号不再叠着拨这台手机。
         (reconnect ?: dial)?.let { triggers.commitDial(it.address, SystemClock.elapsedRealtime()) }
         inputTarget = current
+        // 每次连接单独一个日志会话：从扫码/回连到收尾都落在 sessions/<时间>-wireless-<n>/ 里。
+        current.logSessionId = LogRecorder.beginSession(
+            "wireless",
+            linkedMapOf(
+                "attempt" to current.id.toString(),
+                "link" to "无线",
+                "kind" to kind.name,
+                "display" to "${display.width}x${display.height}@${display.fps}",
+                "gop" to display.gop.toString(),
+                "clarity" to clarity.key,
+                "audio" to (audio?.toString() ?: "关"),
+                "network" to when {
+                    carHotspot != null -> "车机自带热点"
+                    directGroup -> "WiFi 直连组"
+                    else -> "本地热点"
+                },
+            ),
+        )
         Log.i(
             TAG,
             "第 ${current.id} 次无线连接（${when (kind) { Kind.AUTO -> "等已配对的手机回连"; Kind.RECONNECT -> "车机主动回连"; Kind.MANUAL -> "用户开始" }}）：" +
@@ -1044,6 +1063,9 @@ class WirelessController(
         var phoneAddress: String? = reconnect?.address
 
         val sink = ForwardingSink()
+
+        /** 这次连接对应的日志会话 id；[LogRecorder.beginSession] 失败时为 null。 */
+        var logSessionId: String? = null
         val startedAt = SystemClock.elapsedRealtime()
 
         /** 车机媒体键的去处（[MediaKeys]）：按键在主线程上转进来，投到协议线程上经桥接发给手机。 */
@@ -1358,6 +1380,7 @@ class WirelessController(
         }
         val cause = current.causes.result()
         Log.i(TAG, "第 ${current.id} 次无线连接已收尾：$cause")
+        LogRecorder.endSession(current.logSessionId, "无线 #${current.id}：$cause")
         apply(WirelessSignal.AttemptFinished(cause))
         afterAttempt(current)
     }

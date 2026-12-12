@@ -39,6 +39,7 @@ import io.github.gcbond.openhc.connection.BluetoothAddressPolicy
 import io.github.gcbond.openhc.diagnostics.LogRecorder
 import io.github.gcbond.openhc.platform.bluetooth.RfcommListeners
 import io.github.gcbond.openhc.wireless.PairedPhones
+import java.io.File
 
 /**
  * 「连接方式」组里的「蓝牙自检」：不开连接、不连手机，把车机给不给开 RFCOMM 监听试一遍。
@@ -229,12 +230,16 @@ private fun LogViewDialog(onClose: () -> Unit) {
     // 读文件可能有几 MB，只在打开对话框时读一次。
     val text = remember {
         runCatching {
-            val files = LogRecorder.logFiles()
+            val files = if (LogRecorder.currentSessionLabel() == "idle" && LogRecorder.recentAppLogFiles().isNotEmpty()) {
+                LogRecorder.recentAppLogFiles()
+            } else {
+                LogRecorder.appLogFiles().ifEmpty { LogRecorder.recentAppLogFiles().ifEmpty { LogRecorder.logFiles() } }
+            }
             if (files.isEmpty()) {
                 context.getString(R.string.settings_log_empty)
             } else {
-                // 只显示最后一份（当前那份），旧的在前但内容会被当前这份接上。
-                files.last().readText(Charsets.UTF_8).takeLast(LOG_VIEW_MAX_CHARS)
+                // 只显示当前会话最后一段应用日志，系统日志不在这里展开。
+                readTail(files.last(), LOG_VIEW_MAX_CHARS)
             }
         }.getOrElse { e ->
             context.getString(R.string.settings_bt_test_failed, e.javaClass.simpleName)
@@ -270,3 +275,15 @@ private fun LogViewDialog(onClose: () -> Unit) {
 
 /** 日志窗口最多显示这么多字，再多滚起来就卡了。 */
 private const val LOG_VIEW_MAX_CHARS = 200_000
+
+/** 只读文件末尾，避免 32 MB 的分段日志整份读进内存把老车机撑爆。 */
+private fun readTail(file: File, maxChars: Int): String {
+    val maxBytes = maxChars.toLong() * 3
+    if (file.length() <= maxBytes) return file.readText(Charsets.UTF_8).takeLast(maxChars)
+    java.io.RandomAccessFile(file, "r").use { raf ->
+        raf.seek(file.length() - maxBytes)
+        val bytes = ByteArray(maxBytes.toInt())
+        raf.readFully(bytes)
+        return String(bytes, Charsets.UTF_8).takeLast(maxChars)
+    }
+}

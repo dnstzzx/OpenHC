@@ -13,7 +13,7 @@ internal object DiagnosticsReport {
     /** 文件开头：一段说明，再一行一项的摘要（项目：值）。 */
     fun header(facts: List<Pair<String, String>>): String = buildString {
         append("OpenHC 诊断日志\n")
-        append("只有 OpenHC 自己的运行记录：不含连接密钥和 WiFi 密码，手机、车机的蓝牙和网卡地址只留首尾几位。\n")
+        append("只有 OpenHC 进程的运行记录（应用日志 + 本进程的系统日志）：不含连接密钥和 WiFi 密码，手机、车机的蓝牙和网卡地址只留首尾几位。\n")
         append("报告问题时把整个文件附上即可。\n\n")
         for ((name, value) in facts) append(name).append("：").append(value.ifBlank { "（空）" }).append('\n')
     }

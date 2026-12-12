@@ -3,6 +3,7 @@ name: 构建与测试
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   build:
@@ -18,3 +19,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: 检查并构建调试包
         run: ./gradlew --console=plain check assembleDebug
+      - name: 上传调试包
+        uses: actions/upload-artifact@v4
+        with:
+          name: openhc-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

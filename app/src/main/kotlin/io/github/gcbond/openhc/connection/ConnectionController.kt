@@ -26,6 +26,7 @@ import io.github.gcbond.openhc.core.session.SessionEvent
 import io.github.gcbond.openhc.core.session.SessionOutput
 import io.github.gcbond.openhc.core.session.SocketRunner
 import io.github.gcbond.openhc.core.session.VideoParameters
+import io.github.gcbond.openhc.diagnostics.LogRecorder
 import io.github.gcbond.openhc.connection.stack.UsbSocketRunner
 import io.github.gcbond.openhc.input.MediaKeys
 import io.github.gcbond.openhc.platform.log.Log
@@ -387,6 +388,19 @@ class ConnectionController(context: Context) {
         val current = Attempt(++attemptCounter, identity, config, grace)
         attempt = current
         inputTarget = current
+        // 每次连接单独一个日志会话：从握手到收尾都落在 sessions/<时间>-wired-<n>/ 里。
+        current.logSessionId = LogRecorder.beginSession(
+            "wired",
+            linkedMapOf(
+                "attempt" to current.id.toString(),
+                "link" to "有线",
+                "display" to "${display.width}x${display.height}@${display.fps}",
+                "gop" to display.gop.toString(),
+                "clarity" to clarity.key,
+                "audio" to (audio?.toString() ?: "关"),
+                "route" to wiredRoute.reason,
+            ),
+        )
         Log.i(
             TAG,
             "第 ${current.id} 次连接：蓝牙地址来源 ${bluetooth.source}，deviceId ${config.deviceId.take(4)}…，" +
@@ -434,6 +448,9 @@ class ConnectionController(context: Context) {
         val permissionGraceMs: Long,
     ) {
         val sink = ForwardingSink()
+
+        /** 这次连接对应的日志会话 id；[LogRecorder.beginSession] 失败时为 null。 */
+        var logSessionId: String? = null
 
         /** 车机媒体键的去处（[MediaKeys]）：按键在主线程上转进来，投到协议线程上发给手机。 */
         val keys = MediaKeys.Target("有线 #$id") { key ->
@@ -823,6 +840,7 @@ class ConnectionController(context: Context) {
                 else -> "手机已经拔下够久，可以直接再插"
             },
         )
+        LogRecorder.endSession(current.logSessionId, "有线 #${current.id}：$cause")
         if (replugPending) gate.arm(SystemClock.elapsedRealtime(), phonePresent())
         if (!keepConnecting) connectionWanted = false
         apply(ConnectionSignal.AttemptFinished(cause, replugPending, keepConnecting))

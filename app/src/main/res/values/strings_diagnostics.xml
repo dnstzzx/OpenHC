@@ -3,7 +3,7 @@
     <!-- 设置 → 诊断 -->
     <string name="settings_group_diagnostics">诊断</string>
     <string name="settings_diag_export">导出诊断日志</string>
-    <string name="settings_diag_export_hint">把 OpenHC 最近的运行记录存成一个文件（安卓 10 起在「下载/OpenHC」文件夹），反馈问题时附上。不含密码和密钥，手机、车机的地址只留首尾几位。</string>
+    <string name="settings_diag_export_hint">把当前会话和最近结束会话的运行记录（应用日志 + 系统日志 + 会话信息）存成一个文件（安卓 10 起在「下载/OpenHC」文件夹），反馈问题时附上。不含密码和密钥，手机、车机的地址只留首尾几位。</string>
     <string name="settings_diag_export_button">导出</string>
     <string name="settings_diag_exporting">正在导出…</string>
     <string name="settings_diag_saved">已保存：%1$s。报告问题时把这个文件附上（可以用车机的文件管理拷到 U 盘再上传）。</string>
@@ -23,7 +23,7 @@
     <string name="log_export_failed">导出失败：%1$s</string>
     <!-- 清空日志：日志一直自动记，想自己清一遍时用 -->
     <string name="settings_diag_clear">清空日志</string>
-    <string name="settings_diag_clear_hint">日志会一直自动记（超过 5 MB 会自动清空重记）。想现在就清掉、从头记一次时点这个。</string>
+    <string name="settings_diag_clear_hint">日志按连接分目录记录；总量超过 100 MB 只删最旧的完整会话，当前会话不会删。想现在全清、从头记时点这个。</string>
     <string name="settings_diag_clear_button">清空</string>
     <string name="settings_diag_cleared">日志已清空（清掉 %1$d KB），之后会重新开始记</string>
     <string name="settings_diag_clear_empty">日志本来就是空的</string>
@@ -54,7 +54,7 @@
 
     <!-- 查看连接日志 -->
     <string name="settings_log_view">查看连接日志</string>
-    <string name="settings_log_view_hint">直接在车机上看最近记下的连接过程，不用先导出。</string>
+    <string name="settings_log_view_hint">直接在车机上看当前/最近连接会话的应用日志，不用先导出。</string>
     <string name="settings_log_view_button">查看</string>
     <string name="settings_log_empty">日志还是空的。</string>
 </resources>
