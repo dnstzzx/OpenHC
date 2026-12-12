@@ -12,6 +12,7 @@
     <string name="wireless_address_used_system">本次使用的车机蓝牙地址（系统读到）：%1$s</string>
     <string name="wireless_address_check_hint">手机长时间停在「连接中」最后失败、而本页毫无反应时，多半是这个地址不对：请在设置里对照「关于本机」核对后手填保存。</string>
     <string name="wireless_warning_manual_address">注意：系统里读不到车机蓝牙地址，用的是设置里手填的，而它看起来像是编出来的地址。手机要按二维码里的地址直接连车机蓝牙，不是车机真实地址时，扫码后不会有任何反应。请在车机「设置 → 关于 → 状态信息」里查到蓝牙地址后填进去。</string>
+    <string name="wireless_warning_manual_address_unverified">二维码里用的是手填的车机蓝牙地址 %1$s。如果这不是这台平板/车机的真实蓝牙地址（例如填成了手机的地址），手机扫码后会一直没反应。请到系统「设置 → 关于 → 状态信息」核对本机蓝牙地址。</string>
 
     <!-- 阶段 -->
     <string name="wireless_phase_idle">未开始</string>

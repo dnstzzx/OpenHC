@@ -217,6 +217,11 @@ internal object LogRecorder {
 
     /** 最近一个已经结束的会话目录；滚动删除时它受保护。 */
     fun recentSessionDir(): File? = synchronized(fileLock) { lastSessionDir }
+    /** 所有会话目录（按名字/时间排序），导出完整 ZIP 用。 */
+    fun sessionDirs(): List<File> = synchronized(fileLock) {
+        sessionsDir?.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name } ?: emptyList()
+    }
+
 
     /** 最近结束会话的 meta.json。 */
     fun recentMetaFile(): File? = synchronized(fileLock) {

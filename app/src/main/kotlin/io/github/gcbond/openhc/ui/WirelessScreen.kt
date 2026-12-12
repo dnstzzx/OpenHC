@@ -165,7 +165,11 @@ private fun ScanTexts(state: WirelessUiState) {
     val compact = LocalCompact.current
     BodyText(wirelessHint(state))
     Line(stringResource(R.string.home_connect_or_cable), Palette.Muted)
-    if (state.addressMismatch) Line(stringResource(R.string.wireless_warning_manual_address), Palette.Warn)
+    if (state.addressMismatch) {
+        Line(stringResource(R.string.wireless_warning_manual_address), Palette.Warn)
+    } else if (state.bluetoothSource == BluetoothSource.MANUAL) {
+        Line(stringResource(R.string.wireless_warning_manual_address_unverified, state.bluetoothAddress ?: "?"), Palette.Warn)
+    }
     state.notice?.let { Line(wirelessNoticeText(it), Palette.Warn) }
     Line(wirelessNetworkText(state), Palette.Muted)
     state.beacon?.let { wirelessBeaconText(it) }?.let { Line(it, Palette.Muted) }
@@ -190,7 +194,11 @@ internal fun WirelessStatusBody(state: WirelessUiState) {
             PinBoxes(pin, box.dp, gap.dp, Modifier.fillMaxWidth(), description = stringResource(R.string.home_pin_description, pin))
         }
     }
-    if (state.addressMismatch) Line(stringResource(R.string.wireless_warning_manual_address), Palette.Warn)
+    if (state.addressMismatch) {
+        Line(stringResource(R.string.wireless_warning_manual_address), Palette.Warn)
+    } else if (state.bluetoothSource == BluetoothSource.MANUAL) {
+        Line(stringResource(R.string.wireless_warning_manual_address_unverified, state.bluetoothAddress ?: "?"), Palette.Warn)
+    }
     state.notice?.let { Line(wirelessNoticeText(it), Palette.Warn) }
     state.beacon?.let { wirelessBeaconText(it) }?.let { Line(it, Palette.Muted) }
 }

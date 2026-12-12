@@ -16,18 +16,22 @@ import io.github.gcbond.openhc.settings.WirelessPreferences
 import io.github.gcbond.openhc.startup.BootStart
 import io.github.gcbond.openhc.wireless.WirelessPermissionCheck
 import io.github.gcbond.openhc.wireless.WirelessPermissions
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.io.OutputStreamWriter
 import java.io.Writer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /**
- * 「导出诊断日志」：开头一段摘要（版本、系统、车机型号、关键设置、缺的权限，不含地址和密钥），接着上次崩溃的记录和
- * [LogRecorder] 记下的运行日志，存成一个文本文件，车主报告问题时附上。
+ * 「导出诊断包」：一个 ZIP，里面有 `report.txt`（摘要 + 崩溃 + 最近/当前会话）和 `sessions/` 下所有会话的
+ * `meta.json`、`app.log`、`system.log`、`stats.csv` 原始文件，车主报告问题时附上。
  *
  * 存到哪：安卓 10 起经系统的媒体库存进公共的「下载/OpenHC」（不要权限，文件管理里能看到）；
  * 更早的系统写公共下载目录要存储权限，所以存进本应用的外部目录（`Android/data/…/files/OpenHC`），那些系统的文件管理一般也看得到。
@@ -46,9 +50,9 @@ internal object DiagnosticsExport {
         val app = context.applicationContext ?: context
         LogRecorder.flush()
         val now = Date()
-        val name = DiagnosticsReport.fileName(SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(now))
+        val name = zipFileName(now)
         return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) saveToDownloads(app, name, now) else saveToAppFolder(app, name, now)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) saveZipToDownloads(app, name, now) else saveZipToAppFolder(app, name, now)
         } catch (e: IOException) {
             Result.Failed(describe(e))
         } catch (e: RuntimeException) {
@@ -56,7 +60,11 @@ internal object DiagnosticsExport {
         }
     }
 
-    /** 导出时默认用的文件名，例如 `openhc-diagnostics-20261125-001234.txt`。 */
+    /** 导出时默认用的文件名，例如 `openhc-diagnostics-20261125-001234.zip`。 */
+    fun zipFileName(now: Date = Date()): String =
+        "openhc-diagnostics-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(now)}.zip"
+
+    /** 分享/另存那份纯文本报告用的文件名（仍以 .txt 结尾）。 */
     fun fileName(now: Date = Date()): String =
         DiagnosticsReport.fileName(SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(now))
 
@@ -75,11 +83,11 @@ internal object DiagnosticsExport {
     }
 
     @TargetApi(Build.VERSION_CODES.Q)
-    private fun saveToDownloads(app: Context, name: String, now: Date): Result {
+    private fun saveZipToDownloads(app: Context, name: String, now: Date): Result {
         val resolver = app.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
             put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/${DiagnosticsReport.FOLDER}")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -87,7 +95,7 @@ internal object DiagnosticsExport {
             ?: return Result.Failed("系统不让在「下载」里建文件")
         try {
             val out = resolver.openOutputStream(uri) ?: throw IOException("打不开要写的文件")
-            out.use { writeReport(app, it, now) }
+            out.use { writeBundle(app, it, now) }
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
@@ -98,13 +106,38 @@ internal object DiagnosticsExport {
         return Result.Saved("下载/${DiagnosticsReport.FOLDER}/$name")
     }
 
-    private fun saveToAppFolder(app: Context, name: String, now: Date): Result {
+    private fun saveZipToAppFolder(app: Context, name: String, now: Date): Result {
         val base = app.getExternalFilesDir(null) ?: return Result.Failed("读不到存储（可能没挂载）")
         val dir = File(base, DiagnosticsReport.FOLDER)
         if (!dir.isDirectory && !dir.mkdirs()) return Result.Failed("建不了文件夹 ${dir.absolutePath}")
         val file = File(dir, name)
-        FileOutputStream(file).use { writeReport(app, it, now) }
+        FileOutputStream(file).use { writeBundle(app, it, now) }
         return Result.Saved(file.absolutePath)
+    }
+
+    /** ZIP：report.txt + sessions/ 下所有会话的原始文件 + 崩溃记录。 */
+    private fun writeBundle(app: Context, out: OutputStream, now: Date) {
+        ZipOutputStream(BufferedOutputStream(out)).use { zip ->
+            zip.putNextEntry(ZipEntry("report.txt"))
+            val writer = OutputStreamWriter(zip, Charsets.UTF_8)
+            writeReport(app, writer, now)
+            writer.flush()
+            zip.closeEntry()
+
+            for (dir in LogRecorder.sessionDirs()) {
+                val files = dir.listFiles()?.filter { it.isFile }?.sortedBy { it.name } ?: continue
+                for (file in files) {
+                    zip.putNextEntry(ZipEntry("sessions/${dir.name}/${file.name}"))
+                    file.inputStream().use { input -> input.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+            LogRecorder.crashFile()?.let { crash ->
+                zip.putNextEntry(ZipEntry("crash.txt"))
+                crash.inputStream().use { input -> input.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
     }
 
     private fun writeReport(app: Context, out: OutputStream, now: Date) {
@@ -146,7 +179,7 @@ internal object DiagnosticsExport {
 
     /**
      * 分享/另存用的内存报告上限。100 MB 的会话日志整份拼成 String 会撑爆老车机，
-     * 超过这个长度就截断并提示用「导出」保存完整文件（[export] 是流式写盘，不受此限）。
+     * 超过这个长度就截断并提示用「导出」保存完整 ZIP（[export] 是流式写盘，不受此限）。
      */
     private const val MAX_TEXT_REPORT_CHARS = 8_000_000
 
