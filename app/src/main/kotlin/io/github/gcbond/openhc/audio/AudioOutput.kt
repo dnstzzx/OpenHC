@@ -57,6 +57,11 @@ internal class AudioOutput(
     private val prefs = AudioPreferences(app)
     private val tuning: AudioTuning = prefs.playbackTuning()
 
+    /** 最近收到一个音频包的 uptime；看门狗用它判断音频是否停流。 */
+    @Volatile private var lastPacketAt = 0L
+
+    fun lastAudioDataAt(): Long = lastPacketAt
+
     /**
      * 播视频时的音乐参数：**中等厚度**，兼顾音画同步和不断音。
      *
@@ -77,6 +82,25 @@ internal class AudioOutput(
             trackMillis = 150,
             startWindowMillis = 0,
             trimHoldMillis = 600_000,
+            extraDelayMillis = it.extraDelayMillis,
+            lowLatency = false,
+            mediaStream = it.mediaStream,
+            navigationStream = it.navigationStream,
+        )
+    }
+
+    /**
+     * 导航播报单独一套：导航不能参与媒体的“超限丢最旧”，队列上限放到 1.2 秒，音轨 100ms。
+     * 导航提示通常很短，宁可晚一点也不能吞字。
+     */
+    private val navigationTuning: AudioTuning = prefs.playbackTuning().let {
+        AudioTuning(
+            startMillis = 300,
+            targetMillis = 400,
+            maxMillis = 1_200,
+            trackMillis = 100,
+            startWindowMillis = 0,
+            trimHoldMillis = 2_000,
             extraDelayMillis = it.extraDelayMillis,
             lowLatency = false,
             mediaStream = it.mediaStream,
@@ -216,6 +240,7 @@ internal class AudioOutput(
     }
 
     override fun onAudioPacket(packet: AudioPacket) {
+        lastPacketAt = SystemClock.elapsedRealtime()
         val stale = ArrayList<Stream>(0)
         try {
             deliver(packet, stale)
@@ -445,6 +470,7 @@ internal class AudioOutput(
         val videoThin = videoActive && usage == AudioUsage.MEDIA
         val cushioned = wireless && !videoThin && (usage == AudioUsage.MEDIA || usage == AudioUsage.NAVIGATION)
         val chosen = when {
+            usage == AudioUsage.NAVIGATION -> navigationTuning.withCushion(if (wireless) 100 else 0)
             videoThin -> videoTuning
             cushioned -> tuning.withCushion(WIRELESS_CUSHION_MILLIS)
             else -> tuning

@@ -106,18 +106,8 @@ internal object AudioTrace {
         }
     }
 
-    /** 导出前把已经入队的记录尽量写完再刷文件；最多等 500ms，不碰音频线程。 */
+    /** 导出前尽量把已有记录刷到文件；不阻塞音频线程，只等写盘锁。 */
     fun flush() {
-        if (!running) return
-        val deadline = SystemClock.elapsedRealtime() + 500L
-        while (queue.isNotEmpty() && SystemClock.elapsedRealtime() < deadline) {
-            try {
-                Thread.sleep(10L)
-            } catch (e: InterruptedException) {
-                Thread.currentThread().interrupt()
-                break
-            }
-        }
         synchronized(writeLock) {
             try {
                 stream?.flush()

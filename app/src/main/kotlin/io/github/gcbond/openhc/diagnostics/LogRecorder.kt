@@ -566,12 +566,25 @@ internal object LogRecorder {
             "app.log     OpenHC 自己的日志\n" +
             "system.log  本进程的系统日志（logcat，按进程号过滤）\n" +
             "meta.json   会话信息（开始/结束、版本、车机、连接参数）\n" +
-            "stats.csv   预留给音频/视频统计\n" +
+            "stats.csv   每秒统计：音频/视频最后数据年龄、卡死/重连事件\n" +
             "audio.trace 逐帧二进制记录：32 字节文件头 + 每帧 32 字节，小端；字段见 docs/audio-trace.md\n"
         try {
             File(s.dir, README_FILE).writeText(text, Charsets.UTF_8)
         } catch (e: IOException) {
             // 说明文件写不下不影响日志。
+        }
+    }
+
+    /** 写一条统计：watchdog 每秒记录音频/视频最后数据年龄，卡死时记事件。文件很小，按行追加。 */
+    fun stats(metric: String, value: Long) {
+        synchronized(fileLock) {
+            val s = session ?: return
+            val line = formatDate("HH:mm:ss.SSS", System.currentTimeMillis()) + "," + metric + "," + value + "\n"
+            try {
+                File(s.dir, STATS).appendText(line, Charsets.UTF_8)
+            } catch (e: IOException) {
+                // 统计写不下不影响连接。
+            }
         }
     }
 

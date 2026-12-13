@@ -1032,6 +1032,9 @@ class WirelessController(
 
         /** 前台服务起不来或被系统结束：等界面回到前台再试。 */
         SERVICE_GONE,
+
+        /** 音视频长时间没有数据，看门狗主动重连。 */
+        STALL,
     }
 
     private inner class Attempt(
@@ -1156,6 +1159,68 @@ class WirelessController(
         var tearingDown = false
         var finished = false
 
+        /** 音视频无数据看门狗；投屏开始后启动，收尾时停。 */
+        @Volatile private var watchdogRunning = false
+        private var watchdogThread: Thread? = null
+
+        /** 这是第几次看门狗重连；每次 Attempt 最多自动重连一次。 */
+        @Volatile private var stallRecoveryDone = false
+
+        fun startStallWatchdog() {
+            if (watchdogRunning) return
+            watchdogRunning = true
+            watchdogThread = Thread({
+                var stalledSince = 0L
+                while (watchdogRunning && !tearingDown && !finished) {
+                    try {
+                        Thread.sleep(1_000L)
+                    } catch (e: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        break
+                    }
+                    if (!projected) {
+                        stalledSince = 0L
+                        continue
+                    }
+                    val now = SystemClock.elapsedRealtime()
+                    val audioAt = audio.lastAudioDataAt()
+                    // ForwardingSink 的回调在协议线程；这里是 volatile 读。
+                    val videoAt = sink.lastAccessAt
+                    if (audioAt <= 0L || videoAt <= 0L) {
+                        stalledSince = 0L
+                        continue
+                    }
+                    LogRecorder.stats("audio_age_ms", now - audioAt)
+                    LogRecorder.stats("video_age_ms", now - videoAt)
+                    val lastData = maxOf(audioAt, videoAt)
+                    if (now - lastData >= 3_000L) {
+                        if (stalledSince == 0L) {
+                            stalledSince = now
+                            Log.w(TAG, "无线 #$id 音视频 ${now - lastData}ms 没有新数据（音频 ${now - audioAt}ms，视频 ${now - videoAt}ms）")
+                        }
+                        if (!stallRecoveryDone && now - stalledSince >= 8_000L) {
+                            stallRecoveryDone = true
+                            LogRecorder.stats("stall_event", 1)
+                            Log.w(TAG, "无线 #$id 音视频持续无数据，触发自动重连")
+                            post { recoverFromStall(this) }
+                            break
+                        }
+                    } else {
+                        stalledSince = 0L
+                    }
+                }
+            }, "OpenHC-StallWatch-${id}").apply {
+                isDaemon = true
+                start()
+            }
+        }
+
+        fun stopStallWatchdog() {
+            watchdogRunning = false
+            watchdogThread?.interrupt()
+            watchdogThread = null
+        }
+
         /** 手机经蓝牙连上过。 */
         var phoneSeen = false
         var stopReason: StopReason? = null
@@ -1206,7 +1271,12 @@ class WirelessController(
         @Volatile
         var target: AccessUnitSink? = null
 
+        /** 最近收到一个视频访问单元的 uptime；看门狗用它判断视频是否停流。 */
+        @Volatile
+        var lastAccessAt = 0L
+
         override fun onAccessUnit(unit: AccessUnit) {
+            lastAccessAt = SystemClock.elapsedRealtime()
             target?.onAccessUnit(unit)
         }
     }
@@ -1263,6 +1333,7 @@ class WirelessController(
             // 投屏开始了才算连成功：记下这台手机，之后「自动连接手机」就会拨它。
             is SessionEvent.VideoStarted -> {
                 current.projected = true
+                current.startStallWatchdog()
                 // 直连投屏期间车机 WiFi 没连网络、系统会定时扫描；用车机自带热点时，有的车机自己的 WiFi 还开着、没连网络，
                 // 也会一边开热点一边搜（多数车机开热点时 WiFi 是关的，就不用管）。设置打开时暂停（见 [ScanPause]）。
                 val searchingBesideHotspot = current.carHotspot != null && WifiStatus.clientSearching(app)
@@ -1345,6 +1416,7 @@ class WirelessController(
 
     /** 按顺序收尾，见类注释。可重复调用。 */
     private fun teardown(current: Attempt) {
+        current.stopStallWatchdog()
         if (current.tearingDown) return
         current.tearingDown = true
         current.inputReady = false
@@ -1365,6 +1437,33 @@ class WirelessController(
         // 3. 平台资源兜底：正常收尾时会话已经逐个关过，这里什么都不剩；执行器意外退出时靠这一步撤掉服务记录、拆 WiFi 网络。
         current.executor.closeAll()
         maybeFinish(current)
+    }
+
+    /**
+     * 音视频同时长时间没有数据：按用户手动停止的路径收尾，然后自动重新开始一次。
+     * 只由看门狗在调度线程上触发；每次 Attempt 最多一次。
+     */
+    private fun recoverFromStall(current: Attempt) {
+        if (current !== attempt || current.finished || current.tearingDown) return
+        Log.w(TAG, "第 ${current.id} 次无线连接无数据，自动断开重连")
+        current.stopReason = StopReason.STALL
+        LogRecorder.stats("stall_reconnect", 1)
+        teardown(current)
+        val retry = object : Runnable {
+            private var tries = 0
+            override fun run() {
+                tries++
+                if (attempt == null && !userStopped && !wirelessPrefs.wiredOnly && !wiredActive()) {
+                    Log.i(TAG, "看门狗自动重连：开始")
+                    start()
+                } else if (tries < 3 && !userStopped) {
+                    handler.postDelayed(this, 2_000L)
+                } else {
+                    Log.w(TAG, "看门狗自动重连：上一次还没收尾完，放弃自动重连")
+                }
+            }
+        }
+        handler.postDelayed(retry, 2_500L)
     }
 
     private fun maybeFinish(current: Attempt) {
