@@ -340,6 +340,7 @@ internal class SpeakerSession(
             emit(AudioEvent.StreamRouted(info, packet.ssrc, packet.bus, packet.usage, route))
         }
         packet.sequence = control.groups.toInt()
+        packet.receivedAtUs = System.nanoTime() / 1000L
         packet.codec = AudioCodec.PCM
         packet.playable = true
         packet.byteOrder = PcmByteOrder.LITTLE_ENDIAN

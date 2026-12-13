@@ -295,6 +295,7 @@ internal class VideoDepacketizer(sessionKey: ByteArray, private val sink: Access
         unit.data = es
         unit.offset = 0
         unit.length = esLength
+        unit.receivedAtUs = System.nanoTime() / 1000L
         unit.rtpTimestamp = timestamp
         unit.pts90k = pts
         unit.firstSequence = pesFirstSequence

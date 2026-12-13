@@ -354,6 +354,7 @@ internal class AudioDepacketizer(
         val lane = AudioBus.lane(rtp.ssrc, trailerBus)
         trackLane(lane, rtp.ssrc, rtp.sequence, trailerBus)
         packet.sequence = rtp.sequence
+        packet.receivedAtUs = System.nanoTime() / 1000L
         packet.timestamp = rtp.timestamp
         packet.ssrc = rtp.ssrc
         packet.lane = lane

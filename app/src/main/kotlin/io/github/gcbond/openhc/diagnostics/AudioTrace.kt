@@ -45,6 +45,7 @@ internal object AudioTrace {
     @Volatile private var running = false
     @Volatile private var stream: BufferedOutputStream? = null
     @Volatile private var startElapsedUs = 0L
+    @Volatile private var startNanoUs = 0L
     @Volatile private var lostRecords = 0L
     private var writer: Thread? = null
 
@@ -67,6 +68,7 @@ internal object AudioTrace {
             out.write(header.array())
             out.flush()
             startElapsedUs = now
+            startNanoUs = System.nanoTime() / 1000L
             stream = out
             running = true
             writer = Thread({ writeLoop(out) }, "OpenHC-AudioTrace").apply {
@@ -83,9 +85,9 @@ internal object AudioTrace {
     /** 每次收到一个音频包调用一次；任意线程，不阻塞。 */
     fun record(packet: AudioPacket, queueBeforeMs: Long, queueAfterMs: Long, action: Int) {
         if (!running) return
-        val now = elapsedUs()
+        val arrival = if (packet.receivedAtUs > 0L) packet.receivedAtUs else System.nanoTime() / 1000L
         val buf = ByteBuffer.allocate(RECORD_SIZE).order(ByteOrder.LITTLE_ENDIAN)
-        buf.putLong((now - startElapsedUs).coerceAtLeast(0L))
+        buf.putLong((arrival - startNanoUs).coerceAtLeast(0L))
         // 目前网络层没有把 wire 长度单独留到 AudioPacket；length 是解密后的 RTP 载荷长度。
         // wire_len 先填同一个值，PC 端以 payload_len 为准。
         buf.putInt(packet.length)
@@ -110,9 +112,9 @@ internal object AudioTrace {
     /** 会话结束标记：route=255、action=5，PC 端据此判断最后一帧到会话结束之间停了多久。 */
     fun markEnd() {
         if (!running) return
-        val now = elapsedUs()
+        val now = System.nanoTime() / 1000L
         val buf = ByteBuffer.allocate(RECORD_SIZE).order(ByteOrder.LITTLE_ENDIAN)
-        buf.putLong((now - startElapsedUs).coerceAtLeast(0L))
+        buf.putLong((now - startNanoUs).coerceAtLeast(0L))
         buf.putInt(0)
         buf.putInt(0)
         buf.putShort(0)
@@ -158,6 +160,7 @@ internal object AudioTrace {
         }
         queue.clear()
         startElapsedUs = 0L
+        startNanoUs = 0L
         if (lostRecords > 0) {
             Log.w(TAG, "trace 队列满，丢了 $lostRecords 条记录")
             lostRecords = 0L

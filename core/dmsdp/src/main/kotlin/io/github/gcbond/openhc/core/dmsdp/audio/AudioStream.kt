@@ -78,6 +78,10 @@ class AudioPacket internal constructor(stream: AudioStreamInfo) {
     var length: Int = 0
         internal set
 
+    /** 拆包线程收到这一包的单调时钟微秒数（System.nanoTime/1000），用于区分网络到达和播放延迟。 */
+    var receivedAtUs: Long = 0L
+        internal set
+
     /** 只对 PCM 有意义。判断出来之前是 [PcmByteOrder.UNDECIDED]（按小端放）。 */
     var byteOrder: PcmByteOrder = PcmByteOrder.UNDECIDED
         internal set

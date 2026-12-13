@@ -16,6 +16,10 @@ class AccessUnit internal constructor() {
     var length: Int = 0
         internal set
 
+    /** 拼出这一帧时收到的单调时钟微秒数（System.nanoTime/1000）。 */
+    var receivedAtUs: Long = 0L
+        internal set
+
     /** 这一帧 RTP 包头里的时间戳，无符号 32 位原值。 */
     var rtpTimestamp: Long = 0
         internal set
