@@ -28,6 +28,11 @@ class AudioJitterQueue(
     val trimSpacingMillis: Long = 200,
     val trimStepFrames: Int = 1,
     val startWindowMillis: Long = 0,
+    /** 保护状态的水位；不给就是一直用正常水位。 */
+    val guardStartFrames: Int = startFrames,
+    val guardTargetFrames: Int = targetFrames,
+    val guardMaxFrames: Int = maxFrames,
+    val guardHoldMillis: Long = 30_000,
     private val clockNanos: () -> Long = System::nanoTime,
 ) {
     class Chunk(val data: ByteArray, val frames: Int)
@@ -44,6 +49,13 @@ class AudioJitterQueue(
     private var trims = 0
     private var startTrimmed = 0L
 
+    /** 当前生效的水位；放空后切到 guard，稳定 guardHoldMillis 后回正常。 */
+    private var curStart = startFrames
+    private var curTarget = targetFrames
+    private var curMax = maxFrames
+    private var guardActive = false
+    private var lastStarvedAt = 0L
+
     /** 最近一次起播（开始往外放）的时刻；起播窗口过了置 null。 */
     private var releasedAt: Long? = null
 
@@ -56,6 +68,10 @@ class AudioJitterQueue(
         require(startFrames <= targetFrames && targetFrames <= maxFrames) { "要求 起播门槛 ≤ 目标 ≤ 上限" }
         require(trimHoldMillis >= 0 && trimSpacingMillis >= 0 && startWindowMillis >= 0) { "削峰的时间不能为负" }
         require(trimStepFrames > 0) { "每次削峰的帧数必须为正" }
+        require(guardStartFrames > 0 && guardStartFrames <= guardTargetFrames && guardTargetFrames <= guardMaxFrames) {
+            "保护水位必须 0 < 起播 ≤ 目标 ≤ 上限"
+        }
+        require(guardHoldMillis >= 0) { "保护状态保持时间不能为负" }
     }
 
     /** 还没被取走的帧数。 */
@@ -87,11 +103,12 @@ class AudioJitterQueue(
     }
 
     private fun add(chunk: Chunk): Long {
+        maybeExitGuard()
         chunks.addLast(chunk)
         val frames = chunk.frames
         buffered += frames
         var droppedNow = 0L
-        if (buffered > maxFrames) {
+        if (buffered > curMax) {
             // 只丢到**上限**为止，不要一次砍回目标值。
             //
             // 以前丢到 [targetFrames]：视频突发一下堆进几秒，就从最旧丢掉一大半，
@@ -99,14 +116,14 @@ class AudioJitterQueue(
             // 只是晚到几十毫秒到一两秒，本来全能播出来。
             // 现在只砍掉超过上限的部分，多出来的照样播，代价只是延迟高一点。
             // 平均到达速率和播放速率相等，突发堆进来的量会自己排空，不会永久堆积。
-            while (buffered > maxFrames && chunks.size > 1) {
+            while (buffered > curMax && chunks.size > 1) {
                 val old = chunks.removeFirst()
                 buffered -= old.frames
                 droppedNow += old.frames
             }
             dropped += droppedNow
         }
-        if (!releasing && buffered >= startFrames) {
+        if (!releasing && buffered >= curStart) {
             releasing = true
             releasedAt = clockNanos()
         }
@@ -122,6 +139,7 @@ class AudioJitterQueue(
         lock.withLock {
             var waitNanos = TimeUnit.MILLISECONDS.toNanos(timeoutMillis.coerceAtLeast(0))
             while (!closed) {
+                maybeExitGuard()
                 if (releasing && chunks.isNotEmpty()) {
                     trimStartBurst()
                     val chunk = chunks.removeFirst()
@@ -141,9 +159,30 @@ class AudioJitterQueue(
         lock.withLock {
             if (!releasing) return
             starved++
-            releasing = buffered >= startFrames
+            enterGuard()
+            releasing = buffered >= curStart
             aboveSince = null
         }
+    }
+
+    /** 放空后进入保护水位；已经保护中就只刷新计时。 */
+    private fun enterGuard() {
+        guardActive = true
+        lastStarvedAt = clockNanos()
+        curStart = guardStartFrames
+        curTarget = guardTargetFrames
+        curMax = guardMaxFrames
+    }
+
+    /** 保护状态超过 guardHoldMillis 没再放空，回正常水位。 */
+    private fun maybeExitGuard() {
+        if (!guardActive) return
+        if (clockNanos() - lastStarvedAt < TimeUnit.MILLISECONDS.toNanos(guardHoldMillis)) return
+        guardActive = false
+        curStart = startFrames
+        curTarget = targetFrames
+        curMax = maxFrames
+        aboveSince = null
     }
 
     /** 起播窗口里：高于目标就从最旧的丢起，丢到不低于目标为止（至少留一块）。只在持锁时调用。 */
@@ -153,7 +192,7 @@ class AudioJitterQueue(
             releasedAt = null
             return
         }
-        while (chunks.size > 1 && buffered - chunks.first.frames >= targetFrames) {
+        while (chunks.size > 1 && buffered - chunks.first.frames >= curTarget) {
             val oldest = chunks.removeFirst()
             buffered -= oldest.frames
             startTrimmed += oldest.frames
@@ -162,7 +201,7 @@ class AudioJitterQueue(
 
     /** 取走一块之后：长期高于目标就从最旧的丢起，每次最多约 [trimStepFrames]（至少留一块）。只在持锁时调用。 */
     private fun trimIfStuckHigh() {
-        if (buffered <= targetFrames) {
+        if (buffered <= curTarget) {
             aboveSince = null
             return
         }
@@ -174,7 +213,7 @@ class AudioJitterQueue(
         if (chunks.size <= 1) return
         var droppedNow = 0L
         // 至少丢一块；之后再丢会超过每次的上限就停。
-        while (chunks.size > 1 && buffered > targetFrames &&
+        while (chunks.size > 1 && buffered > curTarget &&
             (droppedNow == 0L || droppedNow + chunks.first.frames <= trimStepFrames)
         ) {
             val oldest = chunks.removeFirst()

@@ -125,6 +125,10 @@ class AudioPlayer(
         trimSpacingMillis = tuning.trimSpacingMillis.toLong(),
         trimStepFrames = tuning.trimStepFrames(format.sampleRate),
         startWindowMillis = tuning.startWindowMillis.toLong(),
+        guardStartFrames = tuning.guardStartFrames(format.sampleRate),
+        guardTargetFrames = tuning.guardTargetFrames(format.sampleRate),
+        guardMaxFrames = tuning.guardMaxFrames(format.sampleRate),
+        guardHoldMillis = tuning.guardHoldMillis,
     )
 
     @Volatile

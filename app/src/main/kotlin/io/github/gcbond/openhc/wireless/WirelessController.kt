@@ -1275,8 +1275,22 @@ class WirelessController(
         @Volatile
         var lastAccessAt = 0L
 
+        /** 最近 5 秒实际收到的视频载荷字节数，用来核对手机真实码率是否按 4Mbps 编码。 */
+        @Volatile private var rateBytes = 0L
+        @Volatile private var rateAt = 0L
+
         override fun onAccessUnit(unit: AccessUnit) {
-            lastAccessAt = SystemClock.elapsedRealtime()
+            val now = SystemClock.elapsedRealtime()
+            lastAccessAt = now
+            if (rateAt == 0L) rateAt = now
+            rateBytes += unit.length
+            if (now - rateAt >= 5_000L) {
+                val kbps = (rateBytes * 8 / (now - rateAt)).toInt()
+                LogRecorder.stats("video_kbps", kbps.toLong())
+                Log.i(TAG, "视频实际载荷码率约 $kbps kbps（最近 ${now - rateAt}ms）")
+                rateBytes = 0L
+                rateAt = now
+            }
             target?.onAccessUnit(unit)
         }
     }

@@ -76,14 +76,20 @@ internal class AudioOutput(
      */
     private val videoTuning: AudioTuning = prefs.playbackTuning().let {
         AudioTuning(
-            startMillis = 250,
-            targetMillis = 350,
-            maxMillis = 800,
+            startMillis = 600,
+            targetMillis = 600,
+            maxMillis = 1_000,
             trackMillis = 150,
             startWindowMillis = 0,
-            trimHoldMillis = 600_000,
+            trimHoldMillis = 2_000,
+            trimSpacingMillis = 200,
+            trimStepMillis = 20,
             extraDelayMillis = it.extraDelayMillis,
             lowLatency = false,
+            guardStartMillis = 800,
+            guardTargetMillis = 800,
+            guardMaxMillis = 1_200,
+            guardHoldMillis = 30_000,
             mediaStream = it.mediaStream,
             navigationStream = it.navigationStream,
         )

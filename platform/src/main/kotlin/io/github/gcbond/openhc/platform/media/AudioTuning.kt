@@ -32,6 +32,14 @@ class AudioTuning(
     val cushionMillis: Int = 0,
     /** 安卓 8.0 起向系统要低延迟的输出路径（更低版本没有这个选项，照常建）。 */
     val lowLatency: Boolean = true,
+    /** 保护状态的起播门槛；0 表示不用保护状态，始终用 [startMillis]。 */
+    val guardStartMillis: Int = 0,
+    /** 保护状态的削峰目标；0 表示不用。 */
+    val guardTargetMillis: Int = 0,
+    /** 保护状态的硬上限；0 表示不用。 */
+    val guardMaxMillis: Int = 0,
+    /** 保护状态保持多久（从最近一次放空算）再回正常。 */
+    val guardHoldMillis: Long = 30_000L,
     /** 媒体那一路放到哪个声道（[AudioStreamChoice]）。 */
     val mediaStream: Int = AudioStreamChoice.AUTO,
     /** 导航播报那一路放到哪个声道（[AudioStreamChoice]）。 */
@@ -42,6 +50,11 @@ class AudioTuning(
         require(trimHoldMillis >= 0 && trimSpacingMillis >= 0 && startWindowMillis >= 0) { "削峰的时间不能为负" }
         require(trimStepMillis > 0) { "每次削峰的时长必须为正" }
         require(trackMillis > 0) { "音轨缓冲必须为正" }
+        if (guardStartMillis > 0 || guardTargetMillis > 0 || guardMaxMillis > 0) {
+            require(guardStartMillis > 0 && guardStartMillis <= guardTargetMillis && guardTargetMillis <= guardMaxMillis) {
+                "保护水位必须 0 < 起播 ≤ 目标 ≤ 上限"
+            }
+        }
         require(extraDelayMillis in 0..MAX_EXTRA_DELAY_MILLIS) { "声音延后超出范围: $extraDelayMillis" }
         require(cushionMillis in 0..MAX_EXTRA_DELAY_MILLIS) { "无线垫底超出范围: $cushionMillis" }
         require(AudioStreamChoice.normalize(mediaStream) == mediaStream) { "音乐声道超出范围: $mediaStream" }
@@ -61,6 +74,15 @@ class AudioTuning(
 
     fun maxFrames(sampleRate: Int): Int = framesFor(sampleRate, maxMillis + added)
 
+    fun guardStartFrames(sampleRate: Int): Int =
+        if (guardStartMillis > 0) framesFor(sampleRate, guardStartMillis + added) else startFrames(sampleRate)
+
+    fun guardTargetFrames(sampleRate: Int): Int =
+        if (guardTargetMillis > 0) framesFor(sampleRate, guardTargetMillis + added) else targetFrames(sampleRate)
+
+    fun guardMaxFrames(sampleRate: Int): Int =
+        if (guardMaxMillis > 0) framesFor(sampleRate, guardMaxMillis + added) else maxFrames(sampleRate)
+
     private val added: Int get() = extraDelayMillis + cushionMillis
 
     /**
@@ -69,7 +91,8 @@ class AudioTuning(
      */
     fun withCushion(millis: Int): AudioTuning = AudioTuning(
         startMillis, targetMillis, maxMillis, trimHoldMillis, trimSpacingMillis, trimStepMillis, startWindowMillis,
-        trackMillis, extraDelayMillis, millis, lowLatency, mediaStream, navigationStream,
+        trackMillis, extraDelayMillis, millis, lowLatency, guardStartMillis, guardTargetMillis, guardMaxMillis,
+        guardHoldMillis, mediaStream, navigationStream,
     )
 
     fun trimStepFrames(sampleRate: Int): Int = framesFor(sampleRate, trimStepMillis)
@@ -81,6 +104,7 @@ class AudioTuning(
     override fun toString() = "起播 ${startMillis + added}ms、削峰目标 ${targetMillis + added}ms、" +
         "上限 ${maxMillis + added}ms、音轨约 ${trackMillis}ms、声音延后 +${extraDelayMillis}ms、" +
         (if (cushionMillis > 0) "无线垫底 +${cushionMillis}ms、" else "") +
+        (if (guardStartMillis > 0) "保护水位 ${guardStartMillis}/${guardTargetMillis}/${guardMaxMillis}ms、" else "") +
         "低延迟输出${if (lowLatency) "开" else "关"}、音乐声道 ${AudioStreamChoice.label(mediaStream)}、" +
         "导航声道 ${AudioStreamChoice.label(navigationStream)}"
 
