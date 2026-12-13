@@ -20,19 +20,19 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: 恢复固定 debug 签名
-        uses: actions/cache@v4
-        with:
-          path: .debug/debug.keystore
-          key: openhc-debug-keystore-v2
-      - name: 首次生成固定 debug 签名
+      - name: 准备固定 debug 签名
         run: |
-          if [ ! -f .debug/debug.keystore ]; then
-            mkdir -p .debug
-            keytool -genkeypair -v -keystore .debug/debug.keystore -storetype JKS \
+          if [ ! -f keystore/debug.jks ]; then
+            mkdir -p keystore
+            keytool -genkeypair -v -keystore keystore/debug.jks -storetype JKS \
               -storepass android -keypass android -alias androiddebugkey \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+            git config user.name "OpenHC CI"
+            git config user.email "ci@localhost"
+            git add -f keystore/debug.jks
+            git commit -m "ci: add fixed debug keystore [skip ci]"
+            git push origin HEAD:${{ github.ref_name }} || true
           fi
       - uses: gradle/actions/setup-gradle@v4
       - name: 取连接参数（openhc-identity.json）

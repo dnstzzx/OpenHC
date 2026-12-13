@@ -40,3 +40,6 @@ captures/
 
 # 固定 debug keystore 只在 CI 缓存/本机
 .debug/
+
+# 固定 debug 签名（只用于 debug，CI 生成一次后提交）
+!keystore/debug.jks

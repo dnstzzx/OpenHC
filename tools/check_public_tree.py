@@ -29,6 +29,9 @@ def tracked_files():
 
 
 def problems(path):
+    # 这个仓库有意保留一把公开的 debug keystore，只给 debug APK 用；release 密钥仍然禁止。
+    if path == "keystore/debug.jks":
+        return
     name = Path(path).name
     if name in BLOCKED_NAMES or any(part in name for part in BLOCKED_NAME_PARTS):
         yield "这个文件不许进仓库"
