@@ -16,6 +16,7 @@ import io.github.gcbond.openhc.core.dmsdp.audio.LaneRouteStickiness
 import io.github.gcbond.openhc.core.dmsdp.audio.PcmByteOrder
 import io.github.gcbond.openhc.core.dmsdp.audio.PhoneAudioFocus
 import io.github.gcbond.openhc.core.dmsdp.audio.PhoneCallPhase
+import io.github.gcbond.openhc.diagnostics.AudioTrace
 import io.github.gcbond.openhc.platform.log.Log
 import io.github.gcbond.openhc.platform.media.AudioFocusController
 import io.github.gcbond.openhc.platform.media.AudioFocusPolicy
@@ -230,6 +231,7 @@ internal class AudioOutput(
             if (!packet.playable) {
                 muted++
                 if (muted == 1L) Log.w(TAG, "[$attemptId] 载荷不像声音（多半还有一层没解开），静音不放；看分帧识别的日志和抓包")
+                AudioTrace.record(packet, 0, 0, AudioTrace.ACTION_DROP_UNPLAYABLE)
                 return
             }
             val control = packet.stream.dataSessionId.startsWith(AudioStreamInfo.CONTROL_SESSION_ID)
@@ -253,16 +255,29 @@ internal class AudioOutput(
                             if (dup.isEmpty()) "（累计在统计里）" else "（关掉控制连接的 ${dup.size} 个播放器）",
                     )
                 }
+                AudioTrace.record(packet, 0, 0, AudioTrace.ACTION_DROP_DUPLICATE)
                 return
             }
-            val stream = streamFor(packet, stale) ?: return
+            val stream = streamFor(packet, stale)
+            if (stream == null) {
+                AudioTrace.record(packet, 0, 0, AudioTrace.ACTION_DROP_STALE)
+                return
+            }
             val target = stream.player
-            when (packet.codec) {
+            val queueBefore = target.queuedMillis
+            val droppedFrames = when (packet.codec) {
                 AudioCodec.PCM -> target.queuePcm(
                     packet.data, packet.offset, packet.length, packet.byteOrder == PcmByteOrder.BIG_ENDIAN,
                 )
                 AudioCodec.AAC -> target.queueAac(packet.data, packet.offset, packet.length)
             }
+            val queueAfter = target.queuedMillis
+            AudioTrace.record(
+                packet,
+                queueBefore,
+                queueAfter,
+                if (droppedFrames > 0L) AudioTrace.ACTION_DROP_OVERFLOW else AudioTrace.ACTION_ENQUEUE,
+            )
             stream.packets++
             if (stream.packets % STATS_EVERY == 0L) {
                 val underruns = target.trackUnderruns?.let { "，音轨欠载 $it 次" } ?: ""

@@ -5,7 +5,9 @@ import io.github.gcbond.openhc.core.session.DisplaySettings
 /**
  * 设置里的清晰度：决定向手机声明的目标码率（bit/s）。纯逻辑。
  *
+ * - 低：声明 4 Mbps（给无线拥塞时用；手机不一定完全照做）；
  * - 标准（默认）：不声明码率，手机按自己的默认码率编码（实测一台手机默认目标约 9 Mbps、上限 15 Mbps）；
+ * - 中：声明 6 Mbps；
  * - 高：声明 12 Mbps；
  * - 最高：声明 15 Mbps。
  *
@@ -22,7 +24,9 @@ enum class VideoClarity(
     /** 声明给手机的目标码率；null 表示不声明，由手机决定。 */
     val bitrate: Int?,
 ) {
+    LOW("low", 4_000_000),
     STANDARD("standard", null),
+    MEDIUM("medium", 6_000_000),
     HIGH("high", 12_000_000),
     HIGHEST("highest", 15_000_000),
     ;

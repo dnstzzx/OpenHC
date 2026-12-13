@@ -191,19 +191,19 @@ class AudioPlayer(
     val droppedMillis: Long get() = queue.droppedFrames * 1000 / format.sampleRate
 
     /** 放一段 PCM（[bigEndian] 为 true 时按大端的 16 位采样读）。复制后入队，不阻塞。尾部不足一帧的字节丢掉。 */
-    fun queuePcm(data: ByteArray, offset: Int, length: Int, bigEndian: Boolean) {
+    fun queuePcm(data: ByteArray, offset: Int, length: Int, bigEndian: Boolean): Long {
         check(format.encoding == Encoding.PCM_16) { "这个播放器不是 PCM 的" }
-        if (closed) return
+        if (closed) return 0L
         val copy = PcmBytes.copyLittleEndian(data, offset, length, format.frameBytes, bigEndian)
-        if (copy.isEmpty()) return
-        queue.offer(copy, copy.size / format.frameBytes)
+        if (copy.isEmpty()) return 0L
+        return queue.offer(copy, copy.size / format.frameBytes)
     }
 
-    /** 放一个 AAC 帧（一个 RTP 包的载荷，可以带 ADTS 头）。复制后入队，不阻塞。 */
-    fun queueAac(data: ByteArray, offset: Int, length: Int) {
+    /** 放一个 AAC 帧（一个 RTP 包的载荷，可以带 ADTS 头）。复制后入队，不阻塞。返回本次因积压丢掉的帧数。 */
+    fun queueAac(data: ByteArray, offset: Int, length: Int): Long {
         check(format.encoding == Encoding.AAC) { "这个播放器不是 AAC 的" }
-        if (closed || length <= 0) return
-        queue.offer(data.copyOfRange(offset, offset + length), AacConfig.SAMPLES_PER_FRAME)
+        if (closed || length <= 0) return 0L
+        return queue.offer(data.copyOfRange(offset, offset + length), AacConfig.SAMPLES_PER_FRAME)
     }
 
     /**

@@ -42,7 +42,9 @@
     <string name="settings_audio_transport_udp_short">UDP</string>
     <string name="settings_mic_profile_pcm_short">声明 PCM</string>
     <string name="settings_mic_profile_none_short">不声明</string>
+    <string name="settings_clarity_low_short">4M</string>
     <string name="settings_clarity_standard_short">标准</string>
+    <string name="settings_clarity_medium_short">6M</string>
     <string name="settings_clarity_high_short">高</string>
     <string name="settings_clarity_highest_short">最高</string>
     <string name="settings_bt_value_missing">未取到</string>

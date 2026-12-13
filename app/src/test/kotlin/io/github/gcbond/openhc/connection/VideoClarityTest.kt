@@ -16,10 +16,16 @@ class VideoClarityTest {
     }
 
     @Test
-    fun highAndHighestDeclareTwelveAndFifteenMbps() {
+    fun lowMediumHighAndHighestDeclareTheirBitrates() {
+        assertEquals(4_000_000, VideoClarity.LOW.bitrate)
+        assertEquals(6_000_000, VideoClarity.MEDIUM.bitrate)
         assertEquals(12_000_000, VideoClarity.HIGH.bitrate)
         assertEquals(15_000_000, VideoClarity.HIGHEST.bitrate)
-        assertEquals(listOf(VideoClarity.STANDARD, VideoClarity.HIGH, VideoClarity.HIGHEST), VideoClarity.entries, "设置页按这个顺序列出")
+        assertEquals(
+            listOf(VideoClarity.LOW, VideoClarity.STANDARD, VideoClarity.MEDIUM, VideoClarity.HIGH, VideoClarity.HIGHEST),
+            VideoClarity.entries,
+            "设置页按这个顺序列出",
+        )
     }
 
     @Test

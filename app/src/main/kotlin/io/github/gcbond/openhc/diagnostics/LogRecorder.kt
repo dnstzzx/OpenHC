@@ -254,6 +254,7 @@ internal object LogRecorder {
 
     /** 把队列里和缓冲里还没写进文件的行写进去（导出前调）。 */
     fun flush() {
+        AudioTrace.flush()
         synchronized(fileLock) {
             writeQueuedLocked()
             flushQuietlyLocked()
@@ -488,6 +489,7 @@ internal object LogRecorder {
             system = openWriter(File(dir, SYSTEM_LOG), append = false),
         )
         session = s
+        AudioTrace.open(dir)
         writeReadmeLocked(s)
         writeStatsHeaderLocked(s)
         writeMetaLocked(s, endReason = null, endedAtMillis = null)
@@ -499,6 +501,7 @@ internal object LogRecorder {
     private fun closeSessionLocked(reason: String, trim: Boolean) {
         val s = session ?: return
         writeMarkerLocked("会话结束：$reason")
+        AudioTrace.close()
         closeQuietly(s.app)
         closeQuietly(s.system)
         s.app = null
@@ -563,7 +566,8 @@ internal object LogRecorder {
             "app.log     OpenHC 自己的日志\n" +
             "system.log  本进程的系统日志（logcat，按进程号过滤）\n" +
             "meta.json   会话信息（开始/结束、版本、车机、连接参数）\n" +
-            "stats.csv   预留给音频/视频统计\n"
+            "stats.csv   预留给音频/视频统计\n" +
+            "audio.trace 逐帧二进制记录：32 字节文件头 + 每帧 32 字节，小端；字段见 docs/audio-trace.md\n"
         try {
             File(s.dir, README_FILE).writeText(text, Charsets.UTF_8)
         } catch (e: IOException) {

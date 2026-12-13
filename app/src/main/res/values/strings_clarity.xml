@@ -2,7 +2,9 @@
 <resources>
     <!-- 设置页：清晰度（声明给手机的目标码率） -->
     <string name="settings_clarity">清晰度</string>
+    <string name="settings_clarity_low">低：%1$d Mbps</string>
     <string name="settings_clarity_standard">标准（默认）：手机按自己的默认码率</string>
+    <string name="settings_clarity_medium">中：%1$d Mbps</string>
     <string name="settings_clarity_high">高：%1$d Mbps</string>
     <string name="settings_clarity_highest">最高：%1$d Mbps</string>
     <string name="settings_clarity_hint">越高越清楚，但手机更耗电、更容易发烫（烫了手机会自己降帧）；无线连接时也更容易卡，卡了就调回「标准」。下次连接生效。</string>
