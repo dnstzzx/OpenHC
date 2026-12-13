@@ -101,7 +101,6 @@ internal class ControlChannelAudio {
             if (a.count > 0) dropped++
             a.reset()
             a.sequence = seq
-            a.receivedAtUs = System.nanoTime() / 1000L
         } else if (a.count == 0 || seq != a.sequence || index != a.count) {
             if (a.count > 0) dropped++
             a.reset()
