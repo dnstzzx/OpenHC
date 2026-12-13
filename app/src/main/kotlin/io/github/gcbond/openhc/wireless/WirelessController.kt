@@ -10,6 +10,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.net.TrafficStats
+import android.net.wifi.WifiManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import io.github.gcbond.openhc.IdentityLoader
@@ -1165,6 +1167,8 @@ class WirelessController(
 
         /** 这是第几次看门狗重连；每次 Attempt 最多自动重连一次。 */
         @Volatile private var stallRecoveryDone = false
+        private var lastLinkStatsAt = 0L
+        private var lastRxBytes = 0L
 
         fun startStallWatchdog() {
             if (watchdogRunning) return
@@ -1192,6 +1196,10 @@ class WirelessController(
                     }
                     LogRecorder.stats("audio_age_ms", now - audioAt)
                     LogRecorder.stats("video_age_ms", now - videoAt)
+                    if (now - lastLinkStatsAt >= 5_000L) {
+                        lastLinkStatsAt = now
+                        sampleLinkStats()
+                    }
                     val lastData = maxOf(audioAt, videoAt)
                     if (now - lastData >= 3_000L) {
                         if (stalledSince == 0L) {
@@ -1212,6 +1220,28 @@ class WirelessController(
             }, "OpenHC-StallWatch-${id}").apply {
                 isDaemon = true
                 start()
+            }
+        }
+
+        private fun sampleLinkStats() {
+            try {
+                val wifi = app.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                val info = wifi?.connectionInfo
+                if (info != null) {
+                    LogRecorder.stats("wifi_rssi_dbm", info.rssi.toLong())
+                    LogRecorder.stats("wifi_link_mbps", info.linkSpeed.toLong())
+                }
+            } catch (e: RuntimeException) {
+                // 安卓 12+ 没给附近设备权限时读不到；跳过，不影响连接。
+            }
+            try {
+                val rx = TrafficStats.getTotalRxBytes()
+                if (lastRxBytes > 0 && rx >= lastRxBytes) {
+                    LogRecorder.stats("rx_bytes_delta", rx - lastRxBytes)
+                }
+                lastRxBytes = rx
+            } catch (e: RuntimeException) {
+                // TrafficStats 读不到就算了。
             }
         }
 

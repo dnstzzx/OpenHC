@@ -50,6 +50,11 @@ class AudioPreferences(context: Context) {
         get() = prefs.getInt(KEY_DELAY, 0).takeIf { it in DELAY_CHOICES } ?: 0
         set(value) = prefs.edit { putInt(KEY_DELAY, if (value in DELAY_CHOICES) value else 0) }
 
+    /** AAC/无线投屏的播放水位预设；下一次连接生效。 */
+    var waterlinePreset: AacWaterlinePreset
+        get() = AacWaterlinePreset.parse(prefs.getString(KEY_WATERLINE, null))
+        set(value) = prefs.edit { putString(KEY_WATERLINE, value.key) }
+
     /** 调试：安卓 8.0 起向系统要低延迟的输出路径。默认开；关掉用来对比延迟。 */
     var lowLatency: Boolean
         get() = prefs.getBoolean(KEY_LOW_LATENCY, true)
@@ -151,6 +156,7 @@ class AudioPreferences(context: Context) {
         private const val KEY_MULTI_BUS = "debug_multi_bus"
         private const val KEY_DELAY = "delay_millis"
         private const val KEY_LOW_LATENCY = "debug_low_latency"
+        private const val KEY_WATERLINE = "aac_waterline_preset"
         private const val KEY_MEDIA_STREAM = "media_stream"
         private const val KEY_NAVIGATION_STREAM = "navigation_stream"
         private const val KEY_MIC_ENABLED = "mic_enabled"

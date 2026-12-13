@@ -75,20 +75,21 @@ internal class AudioOutput(
      * 数值沿用 android4 分支实测调出来的一套（那边在安卓 5.1 车机上验证过）。
      */
     private val videoTuning: AudioTuning = prefs.playbackTuning().let {
+        val preset = prefs.waterlinePreset
         AudioTuning(
-            startMillis = 600,
-            targetMillis = 600,
-            maxMillis = 1_000,
-            trackMillis = 150,
+            startMillis = preset.normalStartMillis,
+            targetMillis = preset.normalTargetMillis,
+            maxMillis = preset.normalMaxMillis,
+            trackMillis = preset.trackMillis,
             startWindowMillis = 0,
             trimHoldMillis = 2_000,
             trimSpacingMillis = 200,
             trimStepMillis = 20,
             extraDelayMillis = it.extraDelayMillis,
             lowLatency = false,
-            guardStartMillis = 800,
-            guardTargetMillis = 800,
-            guardMaxMillis = 1_200,
+            guardStartMillis = preset.guardStartMillis,
+            guardTargetMillis = preset.guardTargetMillis,
+            guardMaxMillis = preset.guardMaxMillis,
             guardHoldMillis = 30_000,
             mediaStream = it.mediaStream,
             navigationStream = it.navigationStream,

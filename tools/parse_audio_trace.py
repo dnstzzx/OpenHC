@@ -12,7 +12,7 @@ from collections import Counter, defaultdict
 HEADER = struct.Struct("<8sHHHHQQ")
 RECORD = struct.Struct("<QIIHHHBBBB6x")
 MAGIC = b"OHAUDIO1"
-ACTIONS = {0: "enqueue", 1: "drop_unplayable", 2: "drop_duplicate", 3: "drop_overflow", 4: "drop_stale"}
+ACTIONS = {0: "enqueue", 1: "drop_unplayable", 2: "drop_duplicate", 3: "drop_overflow", 4: "drop_stale", 5: "session_end"}
 
 
 def main():

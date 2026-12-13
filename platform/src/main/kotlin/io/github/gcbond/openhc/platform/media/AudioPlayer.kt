@@ -159,6 +159,10 @@ class AudioPlayer(
     private val timestamp = AudioTimestamp()
     private var latencyAt = 0L
 
+    /** 最近一次真正取到音频块的时刻；用来区分短断流（补静音）和长断流（跳过积压）。 */
+    private var lastChunkAtNanos = 0L
+    private var skipToLive = false
+
     /** 送进解码器、解出来的帧数：差值就是还在解码器里的。 */
     private var decoderInFrames = 0L
     private var decoderOutFrames = 0L
@@ -256,8 +260,26 @@ class AudioPlayer(
                 if (chunk == null) {
                     // 正在放时把解码器里晚出来的帧也写进去；放空暂停期间不取，免得提前把音轨拉起来。
                     if (playing) decoder?.let { drainQuietly(it, 0L) }
+                    val now = System.nanoTime()
+                    val gapMs = if (lastChunkAtNanos > 0L) (now - lastChunkAtNanos) / 1_000_000L else Long.MAX_VALUE
+                    if (playing && gapMs < SHORT_GAP_MILLIS) {
+                        // 短断流：用静音把时间线接上，不暂停、不重攒，避免额外多出一次起播。
+                        writeSilence(SILENCE_STEP_MILLIS)
+                        refreshLatency()
+                        continue
+                    }
+                    if (gapMs >= LONG_GAP_MILLIS) {
+                        // 长断流：恢复时丢掉积压，从正常目标开始，不再攒保护状态的 800ms。
+                        skipToLive = true
+                        queue.setNextStartFrames(tuning.targetFrames(format.sampleRate))
+                    }
                     checkStarved()
                 } else {
+                    if (skipToLive) {
+                        queue.dropToTarget()
+                        skipToLive = false
+                    }
+                    lastChunkAtNanos = System.nanoTime()
                     when (format.encoding) {
                         Encoding.PCM_16 -> writePcm(chunk.data, 0, chunk.data.size)
                         Encoding.AAC -> decode(chunk.data)
@@ -368,6 +390,26 @@ class AudioPlayer(
                 fatal("AudioTrack.write 返回 $n")
                 return
             }
+            if (n == 0) break
+            done += n
+        }
+        framesWritten += done / trackFrameBytes
+    }
+
+    /**
+     * 短断流时写一小段静音，让 AudioTrack 时间线继续走；不暂停、不 flush，数据回来直接接上。
+     * 只写一小步，超过 [SHORT_GAP_MILLIS] 后调用方会改走暂停/跳过积压。
+     */
+    private fun writeSilence(millis: Int) {
+        val t = track ?: return
+        if (!playing) return
+        val frames = trackRate.toLong() * millis / 1000L
+        if (frames <= 0L) return
+        val bytes = ByteArray(frames.toInt() * trackFrameBytes)
+        var done = 0
+        while (done < bytes.size && !closed) {
+            val n = t.write(bytes, done, bytes.size - done, AudioTrack.WRITE_BLOCKING)
+            if (n < 0) return
             if (n == 0) break
             done += n
         }
@@ -562,6 +604,15 @@ class AudioPlayer(
 
     private companion object {
         const val POLL_MILLIS = 10L
+
+        /** 短断流：先补静音，不暂停。 */
+        const val SHORT_GAP_MILLIS = 250L
+
+        /** 每次补静音的步长。 */
+        const val SILENCE_STEP_MILLIS = 10
+
+        /** 长断流：恢复时丢积压、跳最新。 */
+        const val LONG_GAP_MILLIS = 800L
         const val LATENCY_REFRESH_NANOS = 250_000_000L
 
         /** AudioTrack 里剩下不到这么多毫秒、队列又空着，就算放空。 */

@@ -56,6 +56,9 @@ class AudioJitterQueue(
     private var guardActive = false
     private var lastStarvedAt = 0L
 
+    /** 长断流恢复时临时把起播门槛设为目标值；下一次起播后清掉。 */
+    private var nextStartOverride: Int? = null
+
     /** 最近一次起播（开始往外放）的时刻；起播窗口过了置 null。 */
     private var releasedAt: Long? = null
 
@@ -123,8 +126,10 @@ class AudioJitterQueue(
             }
             dropped += droppedNow
         }
-        if (!releasing && buffered >= curStart) {
+        val needed = nextStartOverride ?: curStart
+        if (!releasing && buffered >= needed) {
             releasing = true
+            nextStartOverride = null
             releasedAt = clockNanos()
         }
         if (releasing) ready.signalAll()
@@ -223,6 +228,29 @@ class AudioJitterQueue(
             droppedNow += oldest.frames
         }
         lastTrim = now
+    }
+
+    /**
+     * 长断流恢复：下一次起播只等这么多帧（通常是正常目标，而不是保护起播），避免又攒 800ms。
+     * 只在还没重新起播时有意义。
+     */
+    fun setNextStartFrames(frames: Int) {
+        lock.withLock {
+            nextStartOverride = frames.coerceIn(1, curMax)
+        }
+    }
+
+    /** 长断流恢复时丢掉旧积压，只留当前目标水位。 */
+    fun dropToTarget() {
+        lock.withLock {
+            var droppedNow = 0L
+            while (chunks.size > 1 && buffered > curTarget) {
+                val oldest = chunks.removeFirst()
+                buffered -= oldest.frames
+                droppedNow += oldest.frames
+            }
+            dropped += droppedNow
+        }
     }
 
     /** 关闭：丢掉全部数据，唤醒等待的播放线程。 */

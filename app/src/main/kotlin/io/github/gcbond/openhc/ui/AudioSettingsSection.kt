@@ -40,6 +40,7 @@ import io.github.gcbond.openhc.platform.log.Log
 import io.github.gcbond.openhc.platform.media.AudioPreview
 import io.github.gcbond.openhc.platform.media.AudioStreamChoice
 import io.github.gcbond.openhc.platform.media.AudioUsage
+import io.github.gcbond.openhc.settings.AacWaterlinePreset
 import io.github.gcbond.openhc.settings.AudioPreferences
 import io.github.gcbond.openhc.settings.PcmPhoneRecord
 import java.text.DateFormat
@@ -56,6 +57,7 @@ internal fun AudioSettingsSection() {
     val prefs = remember(context) { AudioPreferences(context) }
     var enabled by remember { mutableStateOf(prefs.enabled) }
     var codec by remember { mutableStateOf(prefs.codec) }
+    var waterline by remember { mutableStateOf(prefs.waterlinePreset) }
     var delay by remember { mutableIntStateOf(prefs.delayMillis) }
     var navigationStream by remember { mutableIntStateOf(prefs.navigationStream) }
     var mediaStream by remember { mutableIntStateOf(prefs.mediaStream) }
@@ -84,6 +86,17 @@ internal fun AudioSettingsSection() {
         ) { index ->
             codec = if (index == 1) AudioCodec.AAC else AudioCodec.PCM
             prefs.codec = codec
+        }
+        val waterlines = AacWaterlinePreset.entries
+        ChoiceRow(
+            title = stringResource(R.string.settings_audio_waterline),
+            summary = stringResource(R.string.settings_audio_waterline_summary),
+            options = waterlines.map { stringResource(waterlineLabel(it)) },
+            selected = waterlines.indexOf(waterline),
+            description = stringResource(R.string.settings_audio_waterline_hint),
+        ) { index ->
+            waterline = waterlines[index]
+            prefs.waterlinePreset = waterlines[index]
         }
         val delays = AudioPreferences.DELAY_CHOICES
         ChoiceRow(
@@ -263,3 +276,10 @@ private const val PREVIEW_TAG = "OpenHC-Audio"
 
 /** 每个声道格子的宽度：「自动」两个字也放得下。 */
 private val CHIP_WIDTH = 52.dp
+
+
+private fun waterlineLabel(preset: AacWaterlinePreset): Int = when (preset) {
+    AacWaterlinePreset.LOW -> R.string.settings_audio_waterline_low
+    AacWaterlinePreset.BALANCED -> R.string.settings_audio_waterline_balanced
+    AacWaterlinePreset.ANTI_STALL -> R.string.settings_audio_waterline_anti
+}

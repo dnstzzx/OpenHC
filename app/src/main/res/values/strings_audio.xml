@@ -29,6 +29,12 @@
     <string name="settings_audio_codec_aac">AAC（压缩：所有手机都用 AAC）</string>
     <string name="settings_audio_codec_summary">PCM 延迟低；AAC 省流量</string>
     <string name="settings_audio_codec_hint">改完下次连接生效。AAC 把音频从约 1.5 Mbps 压到约 0.2 Mbps，无线卡顿时可试；代价是编解码延迟略高。</string>
+    <string name="settings_audio_waterline">无线声音水位</string>
+    <string name="settings_audio_waterline_summary">低延迟 / 均衡 / 抗卡顿</string>
+    <string name="settings_audio_waterline_hint">只影响无线投屏的 AAC/媒体声音。低延迟 400/700ms，均衡 600/1000ms，抗卡顿 700/1000ms；发生放空后会自动升到更高的保护水位，稳定 30 秒再降回。下次连接生效。</string>
+    <string name="settings_audio_waterline_low">低延迟</string>
+    <string name="settings_audio_waterline_balanced">均衡</string>
+    <string name="settings_audio_waterline_anti">抗卡顿</string>
     <string name="settings_audio_fallback_title">已自动改用 AAC 的手机</string>
     <string name="settings_audio_fallback_none">没有</string>
     <string name="settings_audio_fallback_help">有的手机用 PCM 格式时车机放不出声，会记在这里，下次连接对它改用 AAC。点「恢复 PCM」后，下次连接再试 PCM。</string>

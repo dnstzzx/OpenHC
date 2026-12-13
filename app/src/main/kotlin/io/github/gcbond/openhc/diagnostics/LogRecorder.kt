@@ -501,6 +501,7 @@ internal object LogRecorder {
     private fun closeSessionLocked(reason: String, trim: Boolean) {
         val s = session ?: return
         writeMarkerLocked("会话结束：$reason")
+        AudioTrace.markEnd()
         AudioTrace.close()
         closeQuietly(s.app)
         closeQuietly(s.system)

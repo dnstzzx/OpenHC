@@ -30,6 +30,7 @@ internal object AudioTrace {
     const val ACTION_DROP_DUPLICATE = 2
     const val ACTION_DROP_OVERFLOW = 3
     const val ACTION_DROP_STALE = 4
+    const val ACTION_SESSION_END = 5
 
     private const val TAG = "OpenHC-AudioTrace"
     private const val MAGIC = "OHAUDIO1"
