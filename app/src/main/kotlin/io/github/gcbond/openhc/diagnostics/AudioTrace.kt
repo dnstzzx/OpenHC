@@ -107,6 +107,24 @@ internal object AudioTrace {
         }
     }
 
+    /** 会话结束标记：route=255、action=5，PC 端据此判断最后一帧到会话结束之间停了多久。 */
+    fun markEnd() {
+        if (!running) return
+        val now = elapsedUs()
+        val buf = ByteBuffer.allocate(RECORD_SIZE).order(ByteOrder.LITTLE_ENDIAN)
+        buf.putLong((now - startElapsedUs).coerceAtLeast(0L))
+        buf.putInt(0)
+        buf.putInt(0)
+        buf.putShort(0)
+        buf.putShort(0)
+        buf.putShort(0)
+        buf.put(255.toByte())
+        buf.put(0.toByte())
+        buf.put(ACTION_SESSION_END.toByte())
+        buf.put(0.toByte())
+        queue.offer(buf.array())
+    }
+
     /** 导出前尽量把已有记录刷到文件；不阻塞音频线程，只等写盘锁。 */
     fun flush() {
         synchronized(writeLock) {
