@@ -37,3 +37,6 @@ captures/
 
 # 连接参数不进仓库：构建时从本机目录注入（见 app/build.gradle.kts）
 /app/src/main/assets/openhc-identity.json
+
+# 固定 debug keystore 只在 CI 缓存/本机
+.debug/

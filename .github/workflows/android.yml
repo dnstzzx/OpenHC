@@ -20,12 +20,21 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
-      - name: 缓存 debug 签名（后续构建可覆盖安装）
+      - name: 恢复固定 debug 签名
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: openhc-debug-keystore-v1
+          path: .debug/debug.keystore
+          key: openhc-debug-keystore-v2
+      - name: 首次生成固定 debug 签名
+        run: |
+          if [ ! -f .debug/debug.keystore ]; then
+            mkdir -p .debug
+            keytool -genkeypair -v -keystore .debug/debug.keystore -storetype JKS \
+              -storepass android -keypass android -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+      - uses: gradle/actions/setup-gradle@v4
       - name: 取连接参数（openhc-identity.json）
         run: |
           curl -fL --retry 3 --retry-delay 2 -o /tmp/openhc-original.apk \
