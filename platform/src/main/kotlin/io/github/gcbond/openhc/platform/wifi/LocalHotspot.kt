@@ -137,6 +137,14 @@ class LocalHotspotOwner private constructor(context: Context) {
     @Volatile
     private var stationNote = false
 
+    /** 安卓 6～7 自己开本地热点时是否尝试 5 GHz；系统不支持时可能回落到 2.4 GHz。 */
+    @Volatile
+    private var preferFiveGhz = false
+
+    fun preferFiveGhz(value: Boolean) {
+        preferFiveGhz = value
+    }
+
     @Volatile
     private var busyNow = false
 
@@ -430,7 +438,7 @@ class LocalHotspotOwner private constructor(context: Context) {
                 "车机 WiFi ${if (stationOn) "开着，当前连接 ${stationFrequency()} MHz" else "关着"}）",
         )
         val config = try {
-            LegacyHotspot.configuration()
+            LegacyHotspot.configuration(fiveGhz = preferFiveGhz)
         } catch (e: RuntimeException) {
             return rejected("拼不出热点配置：${e.javaClass.simpleName}")
         }

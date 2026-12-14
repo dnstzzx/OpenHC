@@ -19,6 +19,9 @@
     <string name="settings_car_hotspot_missing">热点名和密码都要填。</string>
     <string name="settings_wireless_mode_hint">车机开热点：手机连车机开的热点，车机原来连的 WiFi 会断开。5 GHz 直连：车机和手机直接连，车机原来的 WiFi 不用断开。车机自带热点：用车机系统设置里开的热点。下次无线连接生效。</string>
     <string name="settings_wireless_mode_direct_note">车机 WiFi 要开着，连不连网络都行。连不上就换回「车机开热点」。</string>
+    <string name="settings_local_hotspot_band">车机开热点频段</string>
+    <string name="settings_local_hotspot_band_summary">2.4 GHz / 5 GHz</string>
+    <string name="settings_local_hotspot_band_hint">只对「车机开热点」有效。安卓 6～7 用隐藏接口尝试 5 GHz（频道 149），需要给本应用「修改系统设置」权限；系统驱动不支持 5 GHz 热点时会失败或回落 2.4 GHz。安卓 8 以上由系统决定，可能仍是 2.4 GHz。</string>
 
     <!-- 首页无线卡片 -->
     <string name="wireless_network_line">方式：车机开热点（车机原来连的 WiFi 会断开）</string>

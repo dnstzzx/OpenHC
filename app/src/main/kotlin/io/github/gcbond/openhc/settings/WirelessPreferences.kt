@@ -85,6 +85,11 @@ class WirelessPreferences(context: Context) {
         get() = prefs.getString(KEY_CAR_HOTSPOT_PASSWORD, null).orEmpty()
         set(value) = prefs.edit { putString(KEY_CAR_HOTSPOT_PASSWORD, value) }
 
+    /** 本应用自己开热点时优先 5 GHz（仅安卓 6～7 的隐藏接口有效；系统不支持时会回落/失败）。 */
+    var localHotspotFiveGhz: Boolean
+        get() = prefs.getBoolean(KEY_LOCAL_HOTSPOT_5G, false)
+        set(value) = prefs.edit { putBoolean(KEY_LOCAL_HOTSPOT_5G, value) }
+
     /** 车机自带热点开在 5 GHz（默认）还是 2.4 GHz：报给手机的频率按它推测。 */
     var carHotspotFiveGhz: Boolean
         get() = prefs.getBoolean(KEY_CAR_HOTSPOT_5G, true)
@@ -185,6 +190,7 @@ class WirelessPreferences(context: Context) {
         private const val KEY_CAR_HOTSPOT_NAME = "car_hotspot_name"
         private const val KEY_CAR_HOTSPOT_PASSWORD = "car_hotspot_password"
         private const val KEY_CAR_HOTSPOT_5G = "car_hotspot_5g"
+        private const val KEY_LOCAL_HOTSPOT_5G = "local_hotspot_5g"
         private const val KEY_CONNECT_ON_BLUETOOTH = "connect_on_bluetooth"
         private const val KEY_AUTO_CONNECT_MODE = "auto_connect_mode"
         private const val KEY_AUTO_RECONNECT = "auto_reconnect"

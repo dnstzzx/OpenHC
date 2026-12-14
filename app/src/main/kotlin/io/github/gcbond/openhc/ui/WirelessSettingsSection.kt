@@ -61,6 +61,8 @@ internal class WirelessSettingsState(context: Context) {
         private set
     var carHotspotFiveGhz by mutableStateOf(prefs.carHotspotFiveGhz)
         private set
+    var localHotspotFiveGhz by mutableStateOf(prefs.localHotspotFiveGhz)
+        private set
 
     fun changeWiredOnly(value: Boolean) {
         wiredOnly = value
@@ -89,6 +91,12 @@ internal class WirelessSettingsState(context: Context) {
     fun changeCarHotspotFiveGhz(value: Boolean) {
         carHotspotFiveGhz = value
         prefs.carHotspotFiveGhz = value
+    }
+
+    fun changeLocalHotspotFiveGhz(value: Boolean) {
+        localHotspotFiveGhz = value
+        prefs.localHotspotFiveGhz = value
+        // 先开好留着的热点不在这里强拆；下次无线重连时按新频段重新申请。
     }
 
     fun changeAutoConnectMode(mode: AutoConnectMode) {
@@ -210,7 +218,17 @@ internal fun WirelessModeSetting(state: WirelessSettingsState) {
                         ScanPauseSetting()
                     }
                 }
-                else -> null
+                else -> {
+                    {
+                        ChoiceRow(
+                            title = stringResource(R.string.settings_local_hotspot_band),
+                            summary = stringResource(R.string.settings_local_hotspot_band_summary),
+                            options = listOf("2.4 GHz", "5 GHz"),
+                            selected = if (state.localHotspotFiveGhz) 1 else 0,
+                            description = stringResource(R.string.settings_local_hotspot_band_hint),
+                        ) { state.changeLocalHotspotFiveGhz(it == 1) }
+                    }
+                }
             }
         },
     ) { state.changeWirelessMode(it) }
