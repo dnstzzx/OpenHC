@@ -1069,6 +1069,9 @@ class WirelessController(
 
         val sink = ForwardingSink()
 
+        /** 投影期间的 WiFi 锁、扫描控制和 p2p 链路读数。 */
+        val linkGuard = LinkGuard(app)
+
         /** 这次连接对应的日志会话 id；[LogRecorder.beginSession] 失败时为 null。 */
         var logSessionId: String? = null
         val startedAt = SystemClock.elapsedRealtime()
@@ -1168,7 +1171,10 @@ class WirelessController(
         /** 这是第几次看门狗重连；每次 Attempt 最多自动重连一次。 */
         @Volatile private var stallRecoveryDone = false
         private var lastLinkStatsAt = 0L
-        private var lastRxBytes = 0L
+        private var lastRxBytes = -1L
+        private var lastRxErrors = -1L
+        private var lastRxDropped = -1L
+        private var lastScanEvents = -1L
 
         fun startStallWatchdog() {
             if (watchdogRunning) return
@@ -1205,6 +1211,7 @@ class WirelessController(
                         if (stalledSince == 0L) {
                             stalledSince = now
                             Log.w(TAG, "无线 #$id 音视频 ${now - lastData}ms 没有新数据（音频 ${now - audioAt}ms，视频 ${now - videoAt}ms）")
+                            logStallLink()
                         }
                         if (!stallRecoveryDone && now - stalledSince >= 8_000L) {
                             stallRecoveryDone = true
@@ -1224,25 +1231,35 @@ class WirelessController(
         }
 
         private fun sampleLinkStats() {
-            try {
-                val wifi = app.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-                val info = wifi?.connectionInfo
-                if (info != null) {
-                    LogRecorder.stats("wifi_rssi_dbm", info.rssi.toLong())
-                    LogRecorder.stats("wifi_link_mbps", info.linkSpeed.toLong())
-                }
-            } catch (e: RuntimeException) {
-                // 安卓 12+ 没给附近设备权限时读不到；跳过，不影响连接。
+            val snap = linkGuard.snapshot()
+            snap.rssiDbm?.let { LogRecorder.stats("wifi_rssi_dbm", it.toLong()) }
+            snap.linkQuality?.let { LogRecorder.stats("wifi_link_quality", it.toLong()) }
+            snap.noiseDbm?.let { LogRecorder.stats("wifi_noise_dbm", it.toLong()) }
+            LogRecorder.stats("wifi_scan_always_enabled", snap.scanAlways.toLong())
+            snap.rxBytes?.let {
+                if (lastRxBytes >= 0 && it >= lastRxBytes) LogRecorder.stats("wifi_rx_bytes_delta", it - lastRxBytes)
+                lastRxBytes = it
             }
-            try {
-                val rx = TrafficStats.getTotalRxBytes()
-                if (lastRxBytes > 0 && rx >= lastRxBytes) {
-                    LogRecorder.stats("rx_bytes_delta", rx - lastRxBytes)
-                }
-                lastRxBytes = rx
-            } catch (e: RuntimeException) {
-                // TrafficStats 读不到就算了。
+            snap.rxErrors?.let {
+                if (lastRxErrors >= 0 && it >= lastRxErrors) LogRecorder.stats("wifi_rx_errors_delta", it - lastRxErrors)
+                lastRxErrors = it
             }
+            snap.rxDropped?.let {
+                if (lastRxDropped >= 0 && it >= lastRxDropped) LogRecorder.stats("wifi_rx_dropped_delta", it - lastRxDropped)
+                lastRxDropped = it
+            }
+            if (lastScanEvents >= 0 && snap.scanEvents >= lastScanEvents) {
+                LogRecorder.stats("wifi_scan_events_delta", snap.scanEvents - lastScanEvents)
+            }
+            lastScanEvents = snap.scanEvents
+        }
+
+        private fun logStallLink() {
+            val snap = linkGuard.snapshot()
+            Log.w(TAG, "无线 #$id 停流链路: iface=${snap.interfaceName ?: "无"} rssi=${snap.rssiDbm ?: "不可读"}dBm " +
+                "quality=${snap.linkQuality ?: "?"} noise=${snap.noiseDbm ?: "?"}dBm " +
+                "scanAlways=${snap.scanAlways} scans=${snap.scanEvents} lastScan=${snap.lastScanAgeMs ?: "无"}ms " +
+                "rxDrop=${snap.rxDropped ?: "?"} rxErr=${snap.rxErrors ?: "?"}")
         }
 
         fun stopStallWatchdog() {
@@ -1378,6 +1395,7 @@ class WirelessController(
             is SessionEvent.VideoStarted -> {
                 current.projected = true
                 current.startStallWatchdog()
+                current.linkGuard.start()
                 // 直连投屏期间车机 WiFi 没连网络、系统会定时扫描；用车机自带热点时，有的车机自己的 WiFi 还开着、没连网络，
                 // 也会一边开热点一边搜（多数车机开热点时 WiFi 是关的，就不用管）。设置打开时暂停（见 [ScanPause]）。
                 val searchingBesideHotspot = current.carHotspot != null && WifiStatus.clientSearching(app)
@@ -1461,6 +1479,7 @@ class WirelessController(
     /** 按顺序收尾，见类注释。可重复调用。 */
     private fun teardown(current: Attempt) {
         current.stopStallWatchdog()
+        current.linkGuard.stop()
         if (current.tearingDown) return
         current.tearingDown = true
         current.inputReady = false
