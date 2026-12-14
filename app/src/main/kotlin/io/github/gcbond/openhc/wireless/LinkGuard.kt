@@ -58,7 +58,7 @@ internal class LinkGuard(context: Context) {
         val iface = wireless?.first ?: p2pInterface()
         val sys = iface?.let { readSysfs(it) }
         val scanAlways = try {
-            Settings.Global.getInt(app.contentResolver, Settings.Global.WIFI_SCAN_ALWAYS_AVAILABLE, 1)
+            Settings.Global.getInt(app.contentResolver, "wifi_scan_always_enabled", 1)
         } catch (e: RuntimeException) {
             -1
         }
@@ -135,10 +135,10 @@ internal class LinkGuard(context: Context) {
             return
         }
         try {
-            val previous = Settings.Global.getInt(app.contentResolver, Settings.Global.WIFI_SCAN_ALWAYS_AVAILABLE, 1)
+            val previous = Settings.Global.getInt(app.contentResolver, "wifi_scan_always_enabled", 1)
             previousScanAlways = previous
             if (previous != 0) {
-                Settings.Global.putInt(app.contentResolver, Settings.Global.WIFI_SCAN_ALWAYS_AVAILABLE, 0)
+                Settings.Global.putInt(app.contentResolver, "wifi_scan_always_enabled", 0)
                 scanChangedByUs = true
                 Log.i(TAG, "投影期间已关闭系统「始终允许扫描」")
             }
@@ -153,7 +153,7 @@ internal class LinkGuard(context: Context) {
         val previous = previousScanAlways ?: 1
         previousScanAlways = null
         try {
-            Settings.Global.putInt(app.contentResolver, Settings.Global.WIFI_SCAN_ALWAYS_AVAILABLE, previous)
+            Settings.Global.putInt(app.contentResolver, "wifi_scan_always_enabled", previous)
             Log.i(TAG, "投影结束，系统扫描设置已恢复为 $previous")
         } catch (e: RuntimeException) {
             Log.w(TAG, "恢复系统扫描设置失败：${e.javaClass.simpleName}：${e.message}")
