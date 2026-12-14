@@ -137,9 +137,14 @@ class LocalHotspotOwner private constructor(context: Context) {
     @Volatile
     private var stationNote = false
 
-    /** 安卓 6～7 自己开本地热点时是否尝试 5 GHz；系统不支持时可能回落到 2.4 GHz。 */
+    /** 安卓 6～7 自己开本地热点时是否尝试 5 GHz；系统不支持时自动回落到 2.4 GHz。 */
     @Volatile
     private var preferFiveGhz = false
+
+    /** 旧接口每次申请按这个顺序试：(是否 5GHz, 频道)。最后一个一定是 2.4GHz。 */
+    private var legacyAttempts: List<Pair<Boolean, Int>> = listOf(false to 0)
+    private var legacyAttemptIndex = 0
+    private var legacyStationOn = false
 
     fun preferFiveGhz(value: Boolean) {
         preferFiveGhz = value
@@ -375,6 +380,8 @@ class LocalHotspotOwner private constructor(context: Context) {
         infoWatcher?.register()
         val stationOn = stationEnabled()
         if (stationOn) stationNote = true
+        legacyAttempts = if (preferFiveGhz) listOf(true to 149, true to 36, false to 0) else listOf(false to 0)
+        legacyAttemptIndex = 0
         // 安卓 8.0 以下没有「只供本地通信」的热点，走旧的 setWifiApEnabled（普通个人热点），见 LegacyHotspot。
         if (LegacyHotspot.isLegacy(Build.VERSION.SDK_INT)) return requestLegacy(manager, stationOn)
         note("向系统申请本地热点（车机 WiFi ${if (stationOn) "开着，当前连接 ${stationFrequency()} MHz" else "关着"}）")
@@ -433,12 +440,15 @@ class LocalHotspotOwner private constructor(context: Context) {
      */
     private fun requestLegacy(manager: WifiManager, stationOn: Boolean) {
         if (!LegacyHotspot.available()) return rejected("这台车机的系统没有旧的热点接口，开不了热点")
+        legacyStationOn = stationOn
+        val attempt = legacyAttempts.getOrElse(legacyAttemptIndex) { false to 0 }
         note(
             "向系统申请热点（安卓 ${Build.VERSION.RELEASE} 的旧接口，普通个人热点；" +
+                "目标 ${if (attempt.first) "5 GHz / ${attempt.second} 信道" else "2.4 GHz"}；" +
                 "车机 WiFi ${if (stationOn) "开着，当前连接 ${stationFrequency()} MHz" else "关着"}）",
         )
         val config = try {
-            LegacyHotspot.configuration(fiveGhz = preferFiveGhz)
+            LegacyHotspot.configuration(fiveGhz = attempt.first, channel = attempt.second)
         } catch (e: RuntimeException) {
             return rejected("拼不出热点配置：${e.javaClass.simpleName}")
         }
@@ -458,9 +468,12 @@ class LocalHotspotOwner private constructor(context: Context) {
         } catch (e: RuntimeException) {
             return rejected("开热点出错：${e.javaClass.simpleName}：${e.message}")
         }
-        if (!accepted) return rejected("系统没有收下开热点的请求")
+        if (!accepted) {
+            if (legacyAttemptIndex + 1 < legacyAttempts.size) return retryLegacy("系统没有收下开热点的请求")
+            return rejected("系统没有收下开热点的请求")
+        }
         note("系统收下了申请，等热点开起来（旧接口没有回调，轮询状态）")
-        legacyDeadline = now() + LEGACY_START_WAIT_MS
+        legacyDeadline = now() + (if (attempt.first) LEGACY_5G_WAIT_MS else LEGACY_START_WAIT_MS)
         legacyPoll()
     }
 
@@ -480,10 +493,40 @@ class LocalHotspotOwner private constructor(context: Context) {
                 drive { machine.onStarted(now()) }
                 return
             }
-            WIFI_AP_STATE_FAILED -> return rejected("系统开热点失败（WIFI_AP_STATE_FAILED）")
+            WIFI_AP_STATE_FAILED -> {
+                if (legacyAttemptIndex + 1 < legacyAttempts.size) {
+                    retryLegacy("系统开热点失败（WIFI_AP_STATE_FAILED）")
+                    return
+                }
+                return rejected("系统开热点失败（WIFI_AP_STATE_FAILED）")
+            }
+            else -> {}
         }
-        if (now() >= legacyDeadline) return rejected("申请开热点后 ${LEGACY_START_WAIT_MS / 1000} 秒热点还没起来")
+        if (now() >= legacyDeadline) {
+            if (legacyAttemptIndex + 1 < legacyAttempts.size) {
+                retryLegacy("申请开热点后 5～10 秒热点还没起来")
+                return
+            }
+            return rejected("申请开热点后热点还没起来")
+        }
         handler.postDelayed(legacyPollTask, LEGACY_POLL_MS)
+    }
+
+    /** 当前旧接口尝试失败：关掉残留，按下一个频段/信道再试；全部失败才交给状态机报错。 */
+    private fun retryLegacy(reason: String) {
+        val next = legacyAttempts.getOrNull(legacyAttemptIndex + 1) ?: return
+        legacyAttemptIndex++
+        val manager = wifi ?: return rejected("拿不到系统的 WiFi 服务")
+        try {
+            LegacyHotspot.enable(manager, null, false)
+        } catch (e: RuntimeException) {
+            // 上一次可能根本没开起来，关不掉也继续下一档。
+        }
+        note(
+            "热点 ${if (next.first) "5 GHz / ${next.second} 信道" else "2.4 GHz"} 没起来（$reason），" +
+                "改试${if (next.first) "5 GHz / ${next.second} 信道" else "2.4 GHz"}",
+        )
+        requestLegacy(manager, legacyStationOn)
     }
 
     /** 旧接口开的热点：配置是我们自己给的那份，读回来核对。 */
@@ -713,6 +756,7 @@ class LocalHotspotOwner private constructor(context: Context) {
         /** 旧接口（安卓 8.0 以下）开热点：多久查一次状态、最多等多久。 */
         private const val LEGACY_POLL_MS = 250L
         private const val LEGACY_START_WAIT_MS = 10_000L
+        private const val LEGACY_5G_WAIT_MS = 5_000L
 
         /** 旧接口的 `getWifiApState()` 取值（WifiManager 里是 @hide 常量，这里写字面值）。 */
         private const val WIFI_AP_STATE_ENABLED = 13

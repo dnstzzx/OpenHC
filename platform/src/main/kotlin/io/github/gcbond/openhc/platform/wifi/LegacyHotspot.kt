@@ -54,7 +54,7 @@ object LegacyHotspot {
      * 安卓 6～7 的厂商设置页往往没有 5 GHz 热点开关，只能靠这里反射写进去。
      */
     @Suppress("DEPRECATION")
-    fun configuration(random: SecureRandom = SecureRandom(), fiveGhz: Boolean = false): WifiConfiguration {
+    fun configuration(random: SecureRandom = SecureRandom(), fiveGhz: Boolean = false, channel: Int = 0): WifiConfiguration {
         val config = WifiConfiguration()
         config.SSID = SSID_PREFIX + (1000 + random.nextInt(9000))
         config.preSharedKey = randomPassphrase(random)
@@ -62,8 +62,8 @@ object LegacyHotspot {
         if (fiveGhz) {
             // 0 = 2.4 GHz，1 = 5 GHz；安卓 6 的 WifiApConfigStore 按这组隐藏字段配置 hostapd。
             setIntField(config, "apBand", 1)
-            // 频道 149（5745 MHz），和直连组首选的 5 GHz 频道一致。设不了就留给系统挑。
-            setIntField(config, "apChannel", 149)
+            // 频道由调用方给（149 / 36）；0 表示留给系统挑。
+            if (channel > 0) setIntField(config, "apChannel", channel)
         }
         return config
     }
