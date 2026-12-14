@@ -1,0 +1,190 @@
+Downloading https://services.gradle.org/distributions/gradle-8.13-bin.zip
+.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
+
+Welcome to Gradle 8.13!
+
+Here are the highlights of this release:
+ - Daemon JVM auto-provisioning
+ - Enhancements for Scala plugin and JUnit testing
+ - Improvements for build authors and plugin developers
+
+For more details see https://docs.gradle.org/8.13/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :core:auth:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:common:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:common:processResources NO-SOURCE
+> Task :core:auth:processResources NO-SOURCE
+> Task :core:dmsdp:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:dmsdp:processResources NO-SOURCE
+> Task :core:hisight:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:hisight:processResources NO-SOURCE
+> Task :core:nearby:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:nearby:processResources NO-SOURCE
+> Task :core:session:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:session:processResources NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateDebugBuildConfig
+> Task :platform:preBuild UP-TO-DATE
+> Task :platform:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugResValues
+> Task :platform:writeDebugAarMetadata
+> Task :platform:generateDebugResValues FROM-CACHE
+> Task :platform:generateDebugResources
+> Task :app:checkDebugAarMetadata
+> Task :platform:packageDebugResources
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+
+> Task :app:mergeDebugResources
+/home/runner/work/OpenHC/OpenHC/app/src/main/res/values/strings_summary.xml:4:4: Multiple substitutions specified in non-positional format of string resource string/settings_ui_scale_hint. Did you mean to add the formatted="false" attribute?
+
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :platform:extractDeepLinksDebug FROM-CACHE
+> Task :app:parseDebugLocalResources
+> Task :platform:processDebugManifest
+> Task :platform:compileDebugLibraryResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :platform:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :platform:parseDebugLocalResources
+> Task :platform:javaPreCompileDebug
+> Task :app:javaPreCompileDebug FROM-CACHE
+> Task :platform:generateDebugRFile
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :platform:mergeDebugShaders
+> Task :platform:compileDebugShaders NO-SOURCE
+> Task :platform:generateDebugAssets UP-TO-DATE
+> Task :platform:mergeDebugAssets
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
+> Task :app:desugarDebugFileDependencies
+> Task :core:common:compileKotlin
+> Task :app:mergeExtDexDebug
+> Task :core:common:compileJava NO-SOURCE
+> Task :core:common:classes UP-TO-DATE
+> Task :core:common:jar
+> Task :core:auth:compileKotlin
+> Task :core:auth:compileJava NO-SOURCE
+> Task :core:auth:classes UP-TO-DATE
+> Task :core:auth:jar
+> Task :app:mergeDebugJniLibFolders
+> Task :platform:mergeDebugJniLibFolders
+> Task :platform:mergeDebugNativeLibs NO-SOURCE
+> Task :platform:copyDebugJniLibsProjectOnly
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :platform:stripDebugDebugSymbols NO-SOURCE
+> Task :platform:copyDebugJniLibsProjectAndLocalJars
+> Task :platform:extractDeepLinksForAarDebug
+> Task :platform:prepareDebugArtProfile
+> Task :platform:prepareLintJarForPublish
+> Task :tools:btprobe:preBuild UP-TO-DATE
+> Task :tools:btprobe:preT26DebugBuild UP-TO-DATE
+> Task :tools:btprobe:mergeT26DebugNativeDebugMetadata NO-SOURCE
+> Task :tools:btprobe:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :tools:btprobe:generateT26DebugBuildConfig
+> Task :tools:btprobe:checkT26DebugAarMetadata
+> Task :tools:btprobe:generateT26DebugResValues FROM-CACHE
+> Task :tools:btprobe:mapT26DebugSourceSetPaths
+> Task :tools:btprobe:generateT26DebugResources
+> Task :tools:btprobe:mergeT26DebugResources
+> Task :tools:btprobe:packageT26DebugResources
+> Task :tools:btprobe:parseT26DebugLocalResources
+> Task :tools:btprobe:createT26DebugCompatibleScreenManifests
+> Task :tools:btprobe:extractDeepLinksT26Debug
+> Task :tools:btprobe:processT26DebugMainManifest
+> Task :tools:btprobe:processT26DebugManifest
+> Task :tools:btprobe:processT26DebugManifestForPackage
+> Task :tools:btprobe:processT26DebugResources
+> Task :core:hisight:compileKotlin
+> Task :core:nearby:compileKotlin
+> Task :core:hisight:compileJava NO-SOURCE
+> Task :core:hisight:classes UP-TO-DATE
+> Task :core:hisight:jar
+> Task :core:nearby:compileJava NO-SOURCE
+> Task :core:nearby:classes UP-TO-DATE
+> Task :core:nearby:jar
+> Task :core:dmsdp:compileKotlin
+> Task :core:dmsdp:compileJava NO-SOURCE
+> Task :core:dmsdp:classes UP-TO-DATE
+> Task :core:dmsdp:jar
+> Task :tools:btprobe:javaPreCompileT26Debug FROM-CACHE
+> Task :tools:btprobe:mergeT26DebugShaders
+> Task :tools:btprobe:compileT26DebugShaders NO-SOURCE
+> Task :tools:btprobe:generateT26DebugAssets UP-TO-DATE
+> Task :tools:btprobe:mergeT26DebugAssets
+> Task :tools:btprobe:compressT26DebugAssets
+> Task :tools:btprobe:checkT26DebugDuplicateClasses
+> Task :tools:btprobe:desugarT26DebugFileDependencies
+> Task :tools:btprobe:compileT26DebugKotlin
+> Task :core:session:compileKotlin
+
+> Task :platform:compileDebugKotlin
+w: file:///home/runner/work/OpenHC/OpenHC/platform/src/main/kotlin/io/github/gcbond/openhc/platform/bluetooth/RfcommListeners.kt:371:40 'static fun getDefaultAdapter(): BluetoothAdapter!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/OpenHC/OpenHC/platform/src/main/kotlin/io/github/gcbond/openhc/platform/wifi/LegacyHotspot.kt:4:8 'class WifiConfiguration : Any, Parcelable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/OpenHC/OpenHC/platform/src/main/kotlin/io/github/gcbond/openhc/platform/wifi/LegacyHotspot.kt:66:26 'class WifiConfiguration : Any, Parcelable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/OpenHC/OpenHC/platform/src/main/kotlin/io/github/gcbond/openhc/platform/wifi/LegacyHotspot.kt:94:46 'class WifiConfiguration : Any, Parcelable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/OpenHC/OpenHC/platform/src/main/kotlin/io/github/gcbond/openhc/platform/wifi/LegacyHotspot.kt:120:53 'class WifiConfiguration : Any, Parcelable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/OpenHC/OpenHC/platform/src/main/kotlin/io/github/gcbond/openhc/platform/wifi/LegacyHotspot.kt:122:36 'class WifiConfiguration : Any, Parcelable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/OpenHC/OpenHC/platform/src/main/kotlin/io/github/gcbond/openhc/platform/wifi/LegacyHotspot.kt:131:63 'class WifiConfiguration : Any, Parcelable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/OpenHC/OpenHC/platform/src/main/kotlin/io/github/gcbond/openhc/platform/wifi/LocalHotspot.kt:122:48 'class WifiConfiguration : Any, Parcelable' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/OpenHC/OpenHC/platform/src/main/kotlin/io/github/gcbond/openhc/platform/wifi/LocalHotspot.kt:616:33 'field preSharedKey: String!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/OpenHC/OpenHC/platform/src/main/kotlin/io/github/gcbond/openhc/platform/wifi/LocalHotspot.kt:618:27 'field SSID: String!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/OpenHC/OpenHC/platform/src/main/kotlin/io/github/gcbond/openhc/platform/wifi/LocalHotspot.kt:620:28 'field BSSID: String!' is deprecated. Deprecated in Java.
+
+> Task :core:session:compileJava NO-SOURCE
+> Task :core:session:classes UP-TO-DATE
+> Task :core:session:jar
+> Task :platform:compileDebugJavaWithJavac NO-SOURCE
+> Task :platform:processDebugJavaRes
+> Task :platform:bundleLibRuntimeToJarDebug
+> Task :platform:bundleLibCompileToJarDebug
+> Task :tools:btprobe:mergeExtDexT26Debug
+> Task :app:mergeDebugNativeLibs
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :platform:extractDebugAnnotations
+> Task :platform:mergeDebugGeneratedProguardFiles
+> Task :platform:mergeDebugConsumerProguardFiles
+> Task :platform:mergeDebugJavaResource
+> Task :app:mergeLibDexDebug
+
+> Task :app:compileDebugKotlin
+e: file:///home/runner/work/OpenHC/OpenHC/app/src/main/kotlin/io/github/gcbond/openhc/wireless/LinkGuard.kt:61:73 Unresolved reference 'WIFI_SCAN_ALWAYS_AVAILABLE'.
+e: file:///home/runner/work/OpenHC/OpenHC/app/src/main/kotlin/io/github/gcbond/openhc/wireless/LinkGuard.kt:138:88 Unresolved reference 'WIFI_SCAN_ALWAYS_AVAILABLE'.
+e: file:///home/runner/work/OpenHC/OpenHC/app/src/main/kotlin/io/github/gcbond/openhc/wireless/LinkGuard.kt:141:77 Unresolved reference 'WIFI_SCAN_ALWAYS_AVAILABLE'.
+e: file:///home/runner/work/OpenHC/OpenHC/app/src/main/kotlin/io/github/gcbond/openhc/wireless/LinkGuard.kt:156:73 Unresolved reference 'WIFI_SCAN_ALWAYS_AVAILABLE'.
+
+> Task :app:compileDebugKotlin FAILED
+> Task :tools:btprobe:compileT26DebugJavaWithJavac
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797224255329.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 3m 19s
+90 actionable tasks: 85 executed, 5 from cache
